@@ -8,7 +8,7 @@
 
 | 任务 | 主责 | 状态 | 证据 / 待办 |
 |---|---|---|---|
-| A-01 仓库与工程脚手架 | A | Doing | `npm run test`（22 项通过）、`npm run build`、`npm run lint` 本地通过；待 B、C 各自 clone 后确认可运行，再转 Done |
+| A-01 仓库与工程脚手架 | A | Doing | `npm run test`（23 项通过）、`npm run build`、`npm run lint` 本地通过；待 B、C 各自 clone 后确认可运行，再转 Done |
 | 接口契约 `src/types/contract.ts` | 三人 | Review | 已按规范第 3 节原文写入，**待 B、C 在 PR 上确认后冻结** |
 | 引擎基线（付款规则 + 必备条款） | C | Doing | 首日可跑通版本已入库，边界与误判修复归 C-01/C-06 |
 | 临时联调页面 | B | Doing | `src/App.tsx` 仅供首日联调，正式页面见 B-01~B-06 |

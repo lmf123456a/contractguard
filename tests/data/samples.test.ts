@@ -12,7 +12,7 @@ describe('演示样例的预期结论', () => {
   it('样例 A 命中 60 天付款上限', () => {
     const result = findings('sample-payment-75');
     const hit = result.findings.find((f) => f.ruleId === 'R-PAY-001' && f.decision === 'hit');
-    expect(hit?.quote).toContain('75 日内付款');
+    expect(hit?.quote).toBe('75 日内付款');
   });
 
   it('样例 B 不命中付款超期', () => {

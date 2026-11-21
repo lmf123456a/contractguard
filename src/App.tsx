@@ -24,9 +24,10 @@ export default function App() {
 
   const highlights = useMemo(() => {
     if (!result) return [];
+    // 检查通过的条款不高亮，避免与风险视觉混淆；缺失项本就没有可靠偏移
     return result.findings.filter(
       (f): f is Finding & { start: number; end: number; quote: string } =>
-        f.start !== undefined && f.end !== undefined && typeof f.quote === 'string',
+        f.decision !== 'pass' && f.start !== undefined && f.end !== undefined && typeof f.quote === 'string',
     );
   }, [result]);
 
@@ -176,7 +177,7 @@ export default function App() {
                         {DECISION_LABEL[f.decision]}
                       </span>
                       <span className="text-neutral-500">{f.ruleId}</span>
-                      {f.start !== undefined && (
+                      {f.start !== undefined && f.decision !== 'pass' && (
                         <button className="ml-auto text-blue-600 hover:underline" onClick={() => scrollTo(f.id)}>
                           定位原文
                         </button>

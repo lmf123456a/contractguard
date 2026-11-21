@@ -17,44 +17,51 @@ const UNIT_MAP: Record<string, DayUnit> = {
   工作日: 'working_day',
 };
 
+const NUMBER_UNIT = /(\d{1,4})\s*个?\s*(工作日|自然日|日|天)/;
+
 // 「……75 日内付款」与「付款期限 75 天」两类常见写法
 const PATTERNS = [
-  /[^。\n；;]{0,24}?\d{1,4}\s*个?\s*(?:工作日|自然日|日|天)[^。\n；;]{0,12}?(?:付款|支付)/g,
-  /(?:付款|支付)[^。\n；;]{0,16}?\d{1,4}\s*个?\s*(?:工作日|自然日|日|天)/g,
-];
+  { kind: 'unit_first', re: /[^。\n；;]{0,24}?\d{1,4}\s*个?\s*(?:工作日|自然日|日|天)[^。\n；;]{0,12}?(?:付款|支付)/g },
+  { kind: 'keyword_first', re: /(?:付款|支付)[^。\n；;]{0,16}?\d{1,4}\s*个?\s*(?:工作日|自然日|日|天)/g },
+] as const;
 
 export function extractPaymentTerms(rawText: string, clause: Clause): PaymentTerm[] {
   const found: PaymentTerm[] = [];
-  for (const pattern of PATTERNS) {
-    pattern.lastIndex = 0;
-    for (const m of rawText.matchAll(pattern)) {
+  for (const { kind, re } of PATTERNS) {
+    re.lastIndex = 0;
+    for (const m of rawText.matchAll(re)) {
       if (m.index === undefined) continue;
-      const start = m.index;
-      const end = start + m[0].length;
+      const innerIndex = m[0].search(NUMBER_UNIT);
+      if (innerIndex < 0) continue;
+      const inner = NUMBER_UNIT.exec(m[0])?.[0] ?? '';
+
+      // 只截取「数字+期限+付款」这段，前面的发票、比例等无关文字不进引用
+      const start = kind === 'unit_first' ? m.index + innerIndex : m.index;
+      const end = kind === 'unit_first' ? m.index + m[0].length : m.index + innerIndex + inner.length;
       if (start < clause.start || end > clause.end) continue;
-      const days = Number(m[0].match(/(\d{1,4})\s*个?\s*(工作日|自然日|日|天)/)?.[1]);
+
+      const groups = NUMBER_UNIT.exec(m[0].slice(innerIndex));
+      const days = Number(groups?.[1]);
       if (!Number.isFinite(days)) continue;
-      const unitWord = m[0].match(/(\d{1,4})\s*个?\s*(工作日|自然日|日|天)/)?.[2] ?? '';
+
       found.push({
         days,
-        unit: UNIT_MAP[unitWord] ?? 'unknown',
-        // 不做 trim，保证 quote === rawText.slice(start, end)
-        quote: m[0],
+        unit: UNIT_MAP[groups?.[2] ?? ''] ?? 'unknown',
+        quote: rawText.slice(start, end),
         start,
         end,
       });
     }
   }
-  // 两种写法可能命中同一句，去重后只保留可靠位置
+
+  // 两种写法可能命中同一句：先保留引用最窄的，再丢弃与之重叠的宽引用
   const unique = new Map<string, PaymentTerm>();
   for (const t of found) unique.set(`${t.start}-${t.end}-${t.days}`, t);
-  const sorted = [...unique.values()].sort((a, b) => a.start - b.start || b.end - a.end);
+  const sorted = [...unique.values()].sort((a, b) => a.end - a.start - (b.end - b.start) || a.start - b.start);
   const kept: PaymentTerm[] = [];
-  let coveredUntil = -1;
   for (const t of sorted) {
-    if (t.start < coveredUntil) continue; // 已被更宽的命中覆盖，避免同一句重复报风险
+    if (kept.some((k) => t.start < k.end && k.start < t.end)) continue;
     kept.push(t);
-    coveredUntil = t.end;
   }
-  return kept;
+  return kept.sort((a, b) => a.start - b.start);
 }

@@ -61,7 +61,17 @@ describe('付款期限规则 R-PAY-001', () => {
     const { payment, result } = paymentFindings(CONTRACT_75, 60);
     const hit = payment.find((f) => f.decision === 'hit');
     expect(hit?.quote).toBe(CONTRACT_75.slice(hit?.start ?? -1, hit?.end ?? -1));
+    expect(hit?.quote).toBe('75 日内付款'); // 不把发票、比例等无关文字圈进引用
     expect(hit?.clauseId).toBe(result.clauses[1].id);
+  });
+
+  it('同一句中的预付款与尾款分别报告，不相互覆盖', () => {
+    const mixed = `第一条 付款方式
+合同总价的 30% 作为预付款，于合同生效后 7 个工作日内支付；剩余 70% 价款由乙方开具全额增值税专用发票，甲方于验收合格后 75 日内付款至乙方指定账户。`;
+    const { payment } = paymentFindings(mixed, 60);
+    expect(payment).toHaveLength(2);
+    expect(payment.map((f) => f.decision).sort()).toEqual(['hit', 'needs_review']);
+    expect(payment.map((f) => f.quote).sort()).toEqual(['7 个工作日内支付', '75 日内付款']);
   });
 
   it('停用规则后不再产生该项结果', () => {
