@@ -2,7 +2,8 @@ import type { AuditEvent, PartySide, ReviewInput, ReviewResult, RulePack } from 
 import { reviewContract } from '../engine/reviewer';
 import { parseContract } from '../engine/parser';
 import { loadDefaultRulePack, validateRulePack } from '../data/rules/rules';
-import { newEvent } from '../audit/events';
+import { assignReviewId, newEvent } from '../audit/events';
+import { partySideLabel } from '../data/samples/samples';
 
 export interface RunReviewOutcome {
   result: ReviewResult;
@@ -19,8 +20,34 @@ export interface RunReviewOptions {
 export function runReview(options: RunReviewOptions): RunReviewOutcome {
   const { rawText, partySide } = options;
   const events: AuditEvent[] = [];
+  // reviewId 在引擎返回后才可知，先以空 id 记录各阶段真实发生时刻，最后统一回填
+  const emit = (
+    stage: AuditEvent['stage'],
+    status: AuditEvent['status'],
+    summary: string,
+    meta?: AuditEvent['meta'],
+  ) => events.push(newEvent('', stage, status, summary, meta));
+
+  emit('intake', 'success', '接收合同文本并完成输入校验', {
+    characters: rawText.length,
+    partySide,
+  });
 
   const rulePack = validateRulePack(options.rulePack ?? loadDefaultRulePack());
+  if (rulePack.partySide !== partySide) {
+    const message =
+      `立场不一致：本次审查选择「${partySideLabel[partySide]}」，` +
+      `但规则包 ${rulePack.id} v${rulePack.version} 面向「${partySideLabel[rulePack.partySide]}」。` +
+      '已阻止本次审查，请切换立场或改用匹配的规则包。';
+    emit('rules_loaded', 'error', message, { rulePackId: rulePack.id, ruleVersion: rulePack.version });
+    throw new Error(message);
+  }
+  emit('rules_loaded', 'success', `载入规则包 ${rulePack.id} v${rulePack.version}`, {
+    rulePackId: rulePack.id,
+    ruleVersion: rulePack.version,
+    enabledRules: rulePack.rules.filter((r) => r.enabled).length,
+  });
+
   const input: ReviewInput = {
     rawText,
     contractType: 'manufacturing_procurement',
@@ -30,35 +57,21 @@ export function runReview(options: RunReviewOptions): RunReviewOutcome {
 
   const parseStart = performance.now();
   const clauseCount = parseContract(rawText).length;
-  const parseMs = Math.round(performance.now() - parseStart);
+  emit('parse', clauseCount > 0 ? 'success' : 'warning', `条款切分完成，共 ${clauseCount} 条`, {
+    clauses: clauseCount,
+    durationMs: Math.round(performance.now() - parseStart),
+  });
 
   const reviewStart = performance.now();
   const result = reviewContract(input);
-  const reviewMs = Math.round(performance.now() - reviewStart);
+  emit('review', 'success', `规则执行完成，产生 ${result.findings.length} 条结果`, {
+    durationMs: Math.round(performance.now() - reviewStart),
+  });
+  emit('report', 'success', '审查结果已组装为 ReviewResult', {
+    hits: result.findings.filter((f) => f.decision === 'hit').length,
+    needsReview: result.findings.filter((f) => f.decision === 'needs_review').length,
+  });
 
-  const reviewId = result.reviewId;
-  events.push(
-    newEvent(reviewId, 'intake', 'success', '接收合同文本并完成输入校验', {
-      characters: rawText.length,
-      partySide,
-    }),
-    newEvent(reviewId, 'parse', clauseCount > 0 ? 'success' : 'warning', `条款切分完成，共 ${clauseCount} 条`, {
-      clauses: clauseCount,
-      durationMs: parseMs,
-    }),
-    newEvent(reviewId, 'rules_loaded', 'success', `载入规则包 ${rulePack.id} v${rulePack.version}`, {
-      rulePackId: rulePack.id,
-      ruleVersion: rulePack.version,
-      enabledRules: rulePack.rules.filter((r) => r.enabled).length,
-    }),
-    newEvent(reviewId, 'review', 'success', `规则执行完成，产生 ${result.findings.length} 条结果`, {
-      durationMs: reviewMs,
-    }),
-    newEvent(reviewId, 'report', 'success', '审查结果已组装为 ReviewResult', {
-      hits: result.findings.filter((f) => f.decision === 'hit').length,
-      needsReview: result.findings.filter((f) => f.decision === 'needs_review').length,
-    }),
-  );
-
+  assignReviewId(events, result.reviewId);
   return { result, events };
 }

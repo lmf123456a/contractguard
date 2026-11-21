@@ -21,11 +21,27 @@ function packWithThreshold(days: number): RulePack {
 describe('runReview 集成链路', () => {
   it('一次真实调用产生完整阶段事件与结果', () => {
     const { result, events } = runReview({ rawText: CONTRACT, partySide: 'buyer' });
-    expect(events.map((e) => e.stage)).toEqual(['intake', 'parse', 'rules_loaded', 'review', 'report']);
+    expect(events.map((e) => e.stage)).toEqual(['intake', 'rules_loaded', 'parse', 'review', 'report']);
     expect(new Set(events.map((e) => e.reviewId)).size).toBe(1);
     expect(events[0].reviewId).toBe(result.reviewId);
     expect(events.every((e) => Date.parse(e.timestamp) > 0)).toBe(true);
     expect(result.findings.some((f) => f.ruleId === 'R-PAY-001' && f.decision === 'hit')).toBe(true);
+  });
+
+  it('事件时间戳单调不减，反映真实执行顺序', () => {
+    const { events } = runReview({ rawText: CONTRACT, partySide: 'buyer' });
+    const times = events.map((e) => Date.parse(e.timestamp));
+    for (let i = 1; i < times.length; i++) expect(times[i]).toBeGreaterThanOrEqual(times[i - 1]);
+    expect(events.find((e) => e.stage === 'parse')?.meta?.durationMs).toBeTypeOf('number');
+    expect(events.find((e) => e.stage === 'review')?.meta?.durationMs).toBeTypeOf('number');
+  });
+
+  it('立场与规则包不一致时阻止审查并给出明确原因', () => {
+    const pack = loadDefaultRulePack(); // buyer
+    expect(() => runReview({ rawText: CONTRACT, partySide: 'supplier', rulePack: pack })).toThrow(/立场不一致/);
+    const supplierPack: RulePack = { ...pack, partySide: 'supplier' };
+    const ok = runReview({ rawText: CONTRACT, partySide: 'supplier', rulePack: supplierPack });
+    expect(ok.result.partySide).toBe('supplier');
   });
 
   it('阈值改为 90 天后付款超期告警消失，且规则版本被记录', () => {
@@ -43,7 +59,8 @@ describe('runReview 集成链路', () => {
   });
 
   it('立场随输入写入结果', () => {
-    const { result } = runReview({ rawText: CONTRACT, partySide: 'supplier' });
+    const supplierPack: RulePack = { ...loadDefaultRulePack(), partySide: 'supplier' };
+    const { result } = runReview({ rawText: CONTRACT, partySide: 'supplier', rulePack: supplierPack });
     expect(result.partySide).toBe('supplier');
   });
 });

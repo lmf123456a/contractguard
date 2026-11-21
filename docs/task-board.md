@@ -8,19 +8,19 @@
 
 | 任务 | 主责 | 状态 | 证据 / 待办 |
 |---|---|---|---|
-| A-01 仓库与工程脚手架 | A | Doing | `npm run test`（23 项通过）、`npm run build`、`npm run lint` 本地通过；待 B、C 各自 clone 后确认可运行，再转 Done |
-| 接口契约 `src/types/contract.ts` | 三人 | Review | 已按规范第 3 节原文写入，**待 B、C 在 PR 上确认后冻结** |
+| A-01 仓库与工程脚手架 | A | Doing | `npm run test`（44 项通过）、`npm run build`、`npm run lint` 本地通过；待 B、C 各自 clone 后确认可运行，再转 Done |
+| 接口契约 `src/types/contract.ts` | 三人 | Review | 已按规范第 3 节原文写入，**待 B、C 在 PR 上确认后冻结**；AuditRecord 与异步导出签名提案见 `docs/types-proposal-audit-record.md` |
 | 引擎基线（付款规则 + 必备条款） | C | Doing | 首日可跑通版本已入库，边界与误判修复归 C-01/C-06 |
-| 临时联调页面 | B | Doing | `src/App.tsx` 仅供首日联调，正式页面见 B-01~B-06 |
-| A-02 `reviewFlow.runReview` | A | Doing | 已接通引擎与事件；历史存储未完成 |
-| A-03 真实审查事件 | A | Doing | 5 个阶段事件已落，`saved` 待 A-04 |
+| 临时联调页面 | B | Doing | `src/App.tsx` 仅供首日联调（已接审计保存/导出/校验），正式页面见 B-01~B-06 |
+| A-02 `reviewFlow.runReview` | A | Review | `feature/audit`：接通引擎与事件，立场与规则包不一致时抛错阻止审查 |
+| A-03 真实审查事件 | A | Review | `feature/audit`：intake→rules_loaded→parse→review→report 各阶段真实时间戳，saved 由写入存储时追加 |
+| A-04 规则快照与历史存储 | A | Review | `feature/audit`：localStorage 存 result+快照+events，条款正文脱敏，上限 50 条，配额/损坏兜底；9 项测试 |
+| A-05 JSON 导出与 SHA-256 校验 | A | Review | `feature/audit`：稳定序列化 + Web Crypto SHA-256，篡改检测；6+4 项测试 |
 
 ## 未开始
 
 | 任务 | 主责 |
 |---|---|
-| A-04 规则快照与历史存储 | A |
-| A-05 JSON 导出与 SHA-256 校验 | A |
 | A-06 集成测试与部署 | A |
 | A-07 演示材料 | A |
 | B-01~B-06 四个页面与交互 | B |
@@ -32,5 +32,6 @@
 - 期限数字只认阿拉伯数字，「柒拾伍日」这类中文数字暂不识别。
 - 「工作日」与「自然日」不换算，工作日口径直接转人工复核。
 - 必备条款检查是关键词形式检查，命中只说明「文中有相关表述」，不代表条款完整合法。
-- 采购方／供应商立场目前只是记录在输入与结果里，规则包尚未针对立场差异化，界面必须显示所用规则包名称而不是声称已适配。
-- 审计历史目前只在内存中，刷新即丢失，localStorage 持久化属 A-04。
+- 采购方／供应商立场：`runReview` 会校验输入立场与规则包立场，不一致直接阻止审查；规则包本身尚未针对立场差异化，界面必须显示所用规则包名称而不是声称已适配。
+- 审计历史存于本机 localStorage（键 `contractguard.audit.v1`，上限 50 条），不保存完整合同原文、不同步云端；换电脑或无痕模式看不到历史。
+- 导出 JSON 的 SHA-256 摘要只能证明「导出后文件未被改动」，不是法律意义上的可信存证，也不防导出前的伪造。

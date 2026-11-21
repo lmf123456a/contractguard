@@ -37,11 +37,13 @@ npm run lint     # oxlint
 
 ## 当前状态（首日最小闭环）
 
-已跑通：`runReview()` → `parseContract` → 付款期限规则 + 4 项必备条款检查 → `ReviewResult` + 真实审计事件，页面可展示结果、点击定位原文、改阈值存新版本后重跑。
+已跑通：`runReview()` → `parseContract` → 付款期限规则 + 4 项必备条款检查 → `ReviewResult` + 真实审计事件；页面可展示结果、点击定位原文、改阈值存新版本后重跑；审查记录可保存到本机 localStorage、导出带 SHA-256 摘要的 JSON 并校验篡改。
 
 `src/App.tsx` 是**首日联调用的临时页面**，B 的正式页面落在 `src/pages/` 后替换掉它。引擎目前是首日基线实现，付款规则之外按 C 的任务单（C-01/C-06）继续加测试与边界处理。
 
-尚未开始：`src/audit/history.ts` 历史存储与 JSON 导出（A-04/A-05）、审计中心页面（B-05）、规则中心页面（B-04）。
+审计模块（`src/audit/`）：`history.ts` 历史存储与查询、`export.ts` JSON 导出、`integrity.ts` 稳定序列化与 SHA-256、`events.ts` 事件生成。历史不保存完整合同原文（条款正文脱敏），上限 50 条；摘要仅用于导出文件完整性校验，不是法律存证。`AuditRecord` 类型与异步导出签名的变更提案见 [`types-proposal-audit-record.md`](./types-proposal-audit-record.md)，待三人确认后迁入共享契约。
+
+尚未开始：审计中心正式页面（B-05）、规则中心正式页面（B-04）、两次结果差异的对比视图（A-06 验收项）。
 
 ## 协作约定
 

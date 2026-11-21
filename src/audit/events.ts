@@ -20,3 +20,8 @@ export function newEvent(
     ...(meta ? { meta } : {}),
   };
 }
+
+/** reviewId 由引擎在 reviewContract 内生成，工作流先记真实时间戳、事后回填 id。 */
+export function assignReviewId(events: AuditEvent[], reviewId: string): void {
+  for (const event of events) event.reviewId = reviewId;
+}
