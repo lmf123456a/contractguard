@@ -1,16 +1,36 @@
 import { useMemo, useRef, useState } from 'react';
 import type { AuditEvent, Finding, PartySide, ReviewResult, RulePack } from './types/contract';
+import type { AuditRecord } from './audit/types';
 import { runReview } from './app/reviewFlow';
 import { loadDefaultRulePack } from './data/rules/rules';
 import { contractSamples, partySideLabel } from './data/samples/samples';
+import { listReviewRecords, saveReviewRecord } from './audit/history';
+import { exportReviewRecord, verifyExportJson } from './audit/export';
 
-// 首日最小闭环页面：仅用于验证「输入 → 判断 → 显示 → 记录」全链路。
+// 首日最小闭环页面：仅用于验证「输入 → 判断 → 显示 → 记录 → 导出」全链路。
 // B 的正式实现放在 src/pages/ 与 src/components/，本文件届时替换。
 const DECISION_LABEL: Record<Finding['decision'], string> = {
   hit: '命中风险',
   pass: '检查通过',
   needs_review: '需人工复核',
 };
+
+function downloadJson(text: string, filename: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+function readRecords(): AuditRecord[] {
+  try {
+    return listReviewRecords();
+  } catch {
+    return [];
+  }
+}
 
 export default function App() {
   const [rawText, setRawText] = useState(contractSamples[0].text);
@@ -20,6 +40,10 @@ export default function App() {
   const [result, setResult] = useState<ReviewResult | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [records, setRecords] = useState<AuditRecord[]>(readRecords);
+  const [notice, setNotice] = useState('');
+  const [lastExport, setLastExport] = useState('');
+  const [pasteText, setPasteText] = useState('');
   const highlightRef = useRef<HTMLElement | null>(null);
 
   const highlights = useMemo(() => {
@@ -32,10 +56,17 @@ export default function App() {
   }, [result]);
 
   function run(nextPack: RulePack = pack) {
-    const outcome = runReview({ rawText, partySide, rulePack: nextPack });
-    setResult(outcome.result);
-    setEvents(outcome.events);
-    setSelectedId(null);
+    try {
+      const outcome = runReview({ rawText, partySide, rulePack: nextPack });
+      setResult(outcome.result);
+      setEvents(outcome.events);
+      setSelectedId(null);
+      setNotice('');
+    } catch (error) {
+      setResult(null);
+      setEvents([]);
+      setNotice(error instanceof Error ? error.message : String(error));
+    }
   }
 
   function saveThreshold(days: number) {
@@ -47,6 +78,33 @@ export default function App() {
     setPack(next);
     setThresholdDays(days);
     run(next);
+  }
+
+  function saveCurrent() {
+    if (!result) return;
+    try {
+      saveReviewRecord(result, pack, events);
+      setRecords(readRecords());
+      setNotice('已保存到本机浏览器历史（不含完整合同原文）。');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  async function exportRecord(recordId: string) {
+    try {
+      const text = await exportReviewRecord(recordId);
+      setLastExport(text);
+      downloadJson(text, `contractguard-${recordId.slice(0, 8)}.json`);
+      setNotice('已导出 JSON，可用下方「校验最近导出」验证完整性。');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  async function verify(text: string) {
+    const outcome = await verifyExportJson(text);
+    setNotice(outcome.ok ? '校验通过：摘要与记录内容一致。' : `校验失败：${outcome.reason}`);
   }
 
   function scrollTo(findingId: string) {
@@ -95,7 +153,11 @@ export default function App() {
         <select
           className="rounded border border-neutral-300 bg-white px-2 py-1"
           value={partySide}
-          onChange={(e) => setPartySide(e.target.value as PartySide)}
+          onChange={(e) => {
+            const side = e.target.value as PartySide;
+            setPartySide(side);
+            setPack((p) => ({ ...p, partySide: side }));
+          }}
         >
           {(Object.keys(partySideLabel) as PartySide[]).map((side) => (
             <option key={side} value={side}>
@@ -123,10 +185,19 @@ export default function App() {
         >
           保存为新版本并重跑
         </button>
+        <button
+          className="rounded border border-emerald-600 px-4 py-1 text-emerald-700 hover:bg-emerald-50 disabled:opacity-40"
+          disabled={!result}
+          onClick={saveCurrent}
+        >
+          保存本次记录
+        </button>
         <span className="text-neutral-500">
           规则包 {pack.id} v{pack.version}
         </span>
       </section>
+
+      {notice && <p className="mb-4 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm">{notice}</p>}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <article className="rounded border border-neutral-200 bg-white p-4">
@@ -206,6 +277,51 @@ export default function App() {
           </article>
         </div>
       </div>
+
+      <article className="mt-4 rounded border border-neutral-200 bg-white p-4">
+        <h2 className="mb-1 font-medium">审计历史（仅本机浏览器）</h2>
+        <p className="mb-2 text-xs text-neutral-500">
+          历史保存在 localStorage，不保存完整合同原文，不同步云端；SHA-256 摘要仅用于导出文件完整性校验，不具备法律存证效力。
+        </p>
+        {records.length === 0 && <p className="text-sm text-neutral-500">暂无历史记录，先运行审查并点击「保存本次记录」。</p>}
+        <ul className="space-y-2 text-sm">
+          {records.map((r) => (
+            <li key={r.recordId} className="flex flex-wrap items-center gap-2 rounded border border-neutral-200 p-2">
+              <span className="text-neutral-500">{new Date(r.savedAt).toLocaleString()}</span>
+              <span>规则 v{r.rulePack.version}</span>
+              <span className="text-neutral-500">
+                命中 {r.result.findings.filter((f) => f.decision === 'hit').length} · 复核{' '}
+                {r.result.findings.filter((f) => f.decision === 'needs_review').length}
+              </span>
+              <button className="ml-auto text-blue-600 hover:underline" onClick={() => exportRecord(r.recordId)}>
+                导出 JSON
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <button
+            className="rounded border border-neutral-300 px-3 py-1 disabled:opacity-40"
+            disabled={!lastExport}
+            onClick={() => verify(lastExport)}
+          >
+            校验最近导出
+          </button>
+          <textarea
+            className="h-16 flex-1 rounded border border-neutral-300 p-2 text-xs"
+            placeholder="粘贴导出 JSON（可手动改一个字段再校验，验证篡改检测）"
+            value={pasteText}
+            onChange={(e) => setPasteText(e.target.value)}
+          />
+          <button
+            className="rounded border border-neutral-300 px-3 py-1 disabled:opacity-40"
+            disabled={!pasteText.trim()}
+            onClick={() => verify(pasteText)}
+          >
+            校验粘贴内容
+          </button>
+        </div>
+      </article>
     </div>
   );
 }
