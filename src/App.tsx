@@ -57,7 +57,7 @@ export default function App() {
 
   function run(nextPack: RulePack = pack) {
     try {
-      const outcome = runReview({ rawText, partySide, rulePack: nextPack });
+      const outcome = runReview({ rawText, contractType: 'manufacturing_procurement', partySide, rulePack: nextPack });
       setResult(outcome.result);
       setEvents(outcome.events);
       setSelectedId(null);
@@ -153,15 +153,12 @@ export default function App() {
         <select
           className="rounded border border-neutral-300 bg-white px-2 py-1"
           value={partySide}
-          onChange={(e) => {
-            const side = e.target.value as PartySide;
-            setPartySide(side);
-            setPack((p) => ({ ...p, partySide: side }));
-          }}
+          onChange={(e) => setPartySide(e.target.value as PartySide)}
         >
-          {(Object.keys(partySideLabel) as PartySide[]).map((side) => (
-            <option key={side} value={side}>
+          {(['buyer', 'supplier'] as PartySide[]).map((side) => (
+            <option key={side} value={side} disabled={side === 'supplier'}>
               {partySideLabel[side]}
+              {side === 'supplier' ? '（暂未开放）' : ''}
             </option>
           ))}
         </select>

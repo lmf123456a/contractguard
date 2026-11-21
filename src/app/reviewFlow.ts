@@ -1,9 +1,9 @@
-import type { AuditEvent, PartySide, ReviewInput, ReviewResult, RulePack } from '../types/contract';
+import type { AuditEvent, ContractType, PartySide, ReviewInput, ReviewResult, RulePack } from '../types/contract';
 import { reviewContract } from '../engine/reviewer';
 import { parseContract } from '../engine/parser';
-import { loadDefaultRulePack, validateRulePack } from '../data/rules/rules';
+import { assertReviewModeSupported, loadDefaultRulePack, validateRulePack } from '../data/rules/rules';
 import { assignReviewId, newEvent } from '../audit/events';
-import { partySideLabel } from '../data/samples/samples';
+import { contractTypeLabel, partySideLabel } from '../data/samples/samples';
 
 export interface RunReviewOutcome {
   result: ReviewResult;
@@ -12,6 +12,7 @@ export interface RunReviewOutcome {
 
 export interface RunReviewOptions {
   rawText: string;
+  contractType?: ContractType; // 过渡兼容：未传按采购合同处理；新 UI 必须显式传入
   partySide: PartySide;
   rulePack?: RulePack;
 }
@@ -19,6 +20,7 @@ export interface RunReviewOptions {
 /** 三人共用的唯一审查入口：页面只调用这里，不自行拼装流程。 */
 export function runReview(options: RunReviewOptions): RunReviewOutcome {
   const { rawText, partySide } = options;
+  const contractType: ContractType = options.contractType ?? 'manufacturing_procurement';
   const events: AuditEvent[] = [];
   // reviewId 在引擎返回后才可知，先以空 id 记录各阶段真实发生时刻，最后统一回填
   const emit = (
@@ -30,27 +32,43 @@ export function runReview(options: RunReviewOptions): RunReviewOutcome {
 
   emit('intake', 'success', '接收合同文本并完成输入校验', {
     characters: rawText.length,
+    contractType,
     partySide,
   });
 
-  const rulePack = validateRulePack(options.rulePack ?? loadDefaultRulePack());
-  if (rulePack.partySide !== partySide) {
-    const message =
-      `立场不一致：本次审查选择「${partySideLabel[partySide]}」，` +
-      `但规则包 ${rulePack.id} v${rulePack.version} 面向「${partySideLabel[rulePack.partySide]}」。` +
-      '已阻止本次审查，请切换立场或改用匹配的规则包。';
-    emit('rules_loaded', 'error', message, { rulePackId: rulePack.id, ruleVersion: rulePack.version });
-    throw new Error(message);
+  let rulePack: RulePack;
+  try {
+    assertReviewModeSupported(contractType, partySide);
+    rulePack = validateRulePack(options.rulePack ?? loadDefaultRulePack());
+    if (rulePack.contractType !== contractType) {
+      throw new Error(
+        `合同类型不匹配：本次审查选择「${contractTypeLabel[contractType]}」，` +
+          `但规则包 ${rulePack.id} v${rulePack.version} 适用于「${contractTypeLabel[rulePack.contractType]}」。` +
+          '已阻止本次审查，请改用匹配的规则包。',
+      );
+    }
+    if (rulePack.partySide !== partySide) {
+      throw new Error(
+        `立场不一致：本次审查选择「${partySideLabel[partySide]}」，` +
+          `但规则包 ${rulePack.id} v${rulePack.version} 面向「${partySideLabel[rulePack.partySide]}」。` +
+          '已阻止本次审查，请切换立场或改用匹配的规则包。',
+      );
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    emit('rules_loaded', 'error', message, { contractType, partySide });
+    throw error;
   }
   emit('rules_loaded', 'success', `载入规则包 ${rulePack.id} v${rulePack.version}`, {
     rulePackId: rulePack.id,
     ruleVersion: rulePack.version,
+    contractType: rulePack.contractType,
     enabledRules: rulePack.rules.filter((r) => r.enabled).length,
   });
 
   const input: ReviewInput = {
     rawText,
-    contractType: 'manufacturing_procurement',
+    contractType,
     partySide,
     rulePack,
   };
