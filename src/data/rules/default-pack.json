@@ -1,6 +1,7 @@
 {
   "id": "pack-mfg-demo",
   "version": 1,
+  "contractType": "manufacturing_procurement",
   "partySide": "buyer",
   "rules": [
     {

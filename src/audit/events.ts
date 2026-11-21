@@ -1,7 +1,5 @@
 import type { AuditEvent } from '../types/contract';
 
-let counter = 0;
-
 export function newEvent(
   reviewId: string,
   stage: AuditEvent['stage'],
@@ -9,9 +7,9 @@ export function newEvent(
   summary: string,
   meta?: AuditEvent['meta'],
 ): AuditEvent {
-  counter += 1;
   return {
-    id: `E${String(counter).padStart(4, '0')}`,
+    // 模块级自增序号在跨页面/跨会话时会重复，改用随机 UUID
+    id: crypto.randomUUID(),
     reviewId,
     timestamp: new Date().toISOString(),
     stage,

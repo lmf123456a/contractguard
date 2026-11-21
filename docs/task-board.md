@@ -15,7 +15,17 @@
 | A-02 `reviewFlow.runReview` | A | Review | `feature/audit`：接通引擎与事件，立场与规则包不一致时抛错阻止审查 |
 | A-03 真实审查事件 | A | Review | `feature/audit`：intake→rules_loaded→parse→review→report 各阶段真实时间戳，saved 由写入存储时追加 |
 | A-04 规则快照与历史存储 | A | Review | `feature/audit`：localStorage 存 result+快照+events，条款正文脱敏，上限 50 条，配额/损坏兜底；9 项测试 |
-| A-05 JSON 导出与 SHA-256 校验 | A | Review | `feature/audit`：稳定序列化 + Web Crypto SHA-256，篡改检测；6+4 项测试 |
+| A-05 JSON 导出与 SHA-256 校验 | A | Review | `feature/audit`：稳定序列化 + Web Crypto SHA-256，篡改检测；6+4 项测试；PR #1 待 B/C 确认类型提案后合并 |
+
+## V0.2 双模式架构（`feature/contract-modes`，堆叠在 PR #1 之上）
+
+| 任务 | 主责 | 状态 | 证据 / 待办 |
+|---|---|---|---|
+| A-08 公共类型双模式扩展 | A | Review | `ContractType`、`PartySide+employee`、`RulePack.contractType`；提案见 `docs/types-proposal-contract-modes.md`，**待 B/C 确认** |
+| A-09 模式路由与运行时校验 | A | Review | 采购 buyer 正常；supplier / employment 明确拒绝；规则包运行时校验；临时页立场标签篡改已删除 |
+| A-10 审计快照兼容与历史适配 | A | Review | `runReview` 返回锁定快照 `outcome.rulePack`，保存不再用界面当前规则包；旧记录标「旧版本数据」不丢失不误归类；损坏条目单独跳过；4 项兼容测试 |
+| A-11 事件唯一 ID 与失败反馈 | A | Review | 事件 ID 改 `crypto.randomUUID()`；空文本 intake 记 warning；唯一性与错误路径测试 |
+| A-12 回归、B/C 确认与 PR 合并 | A | Todo | 第三轮 |
 
 ## 未开始
 
@@ -32,6 +42,7 @@
 - 期限数字只认阿拉伯数字，「柒拾伍日」这类中文数字暂不识别。
 - 「工作日」与「自然日」不换算，工作日口径直接转人工复核。
 - 必备条款检查是关键词形式检查，命中只说明「文中有相关表述」，不代表条款完整合法。
-- 采购方／供应商立场：`runReview` 会校验输入立场与规则包立场，不一致直接阻止审查；规则包本身尚未针对立场差异化，界面必须显示所用规则包名称而不是声称已适配。
+- 审查模式：比赛版仅开放「制造业采购合同 + 采购方立场」。供应商立场无专属规则包，`runReview` 直接拒绝，改规则包立场标签不能绕过；劳动合同（劳动者立场）模式暂未开放，等 C 的规则包完成并测试通过后由集成 PR 开启，绝不套用采购规则。
+- 规则包必须声明 `contractType` 与 `partySide`，运行时校验不通过即阻止审查；界面必须显示所用规则包名称与版本，不能声称已适配所有立场。
 - 审计历史存于本机 localStorage（键 `contractguard.audit.v1`，上限 50 条），不保存完整合同原文、不同步云端；换电脑或无痕模式看不到历史。
 - 导出 JSON 的 SHA-256 摘要只能证明「导出后文件未被改动」，不是法律意义上的可信存证，也不防导出前的伪造。

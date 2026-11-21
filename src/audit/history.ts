@@ -15,16 +15,35 @@ function resolveStorage(storage?: StorageLike): StorageLike {
   return resolved;
 }
 
+function isRecordShape(value: unknown): value is AuditRecord {
+  const r = value as AuditRecord;
+  return (
+    typeof r?.recordId === 'string' &&
+    typeof r.savedAt === 'string' &&
+    r.result !== null &&
+    typeof r.result === 'object' &&
+    r.rulePack !== null &&
+    typeof r.rulePack === 'object' &&
+    Array.isArray(r.events)
+  );
+}
+
 function readAll(storage: StorageLike): AuditRecord[] {
   const raw = storage.getItem(STORAGE_KEY);
   if (!raw) return [];
   try {
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as AuditRecord[]) : [];
+    // 单条损坏只丢弃该条，不连累整份历史
+    return Array.isArray(parsed) ? parsed.filter(isRecordShape) : [];
   } catch {
     // 存储内容被外部改坏时返回空列表，不崩溃也不静默覆盖
     return [];
   }
+}
+
+/** 双模式升级前的旧记录缺少 contractType：只标记为「旧版本数据」，不改写、不猜测其场景。 */
+export function isLegacyRecord(record: AuditRecord): boolean {
+  return record.result.contractType == null;
 }
 
 function writeAll(storage: StorageLike, records: AuditRecord[]): void {

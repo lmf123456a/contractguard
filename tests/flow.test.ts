@@ -36,12 +36,13 @@ describe('runReview 集成链路', () => {
     expect(events.find((e) => e.stage === 'review')?.meta?.durationMs).toBeTypeOf('number');
   });
 
-  it('立场与规则包不一致时阻止审查并给出明确原因', () => {
+  it('供应商立场暂未开放，重标签规则包不能绕过', () => {
     const pack = loadDefaultRulePack(); // buyer
-    expect(() => runReview({ rawText: CONTRACT, partySide: 'supplier', rulePack: pack })).toThrow(/立场不一致/);
-    const supplierPack: RulePack = { ...pack, partySide: 'supplier' };
-    const ok = runReview({ rawText: CONTRACT, partySide: 'supplier', rulePack: supplierPack });
-    expect(ok.result.partySide).toBe('supplier');
+    expect(() => runReview({ rawText: CONTRACT, partySide: 'supplier', rulePack: pack })).toThrow(/供应商立场暂未开放/);
+    const relabeled: RulePack = { ...pack, partySide: 'supplier' };
+    expect(() => runReview({ rawText: CONTRACT, partySide: 'supplier', rulePack: relabeled })).toThrow(
+      /供应商立场暂未开放/,
+    );
   });
 
   it('阈值改为 90 天后付款超期告警消失，且规则版本被记录', () => {
@@ -58,9 +59,24 @@ describe('runReview 集成链路', () => {
     expect(() => runReview({ rawText: CONTRACT, partySide: 'buyer', rulePack: broken })).toThrow();
   });
 
-  it('立场随输入写入结果', () => {
-    const supplierPack: RulePack = { ...loadDefaultRulePack(), partySide: 'supplier' };
-    const { result } = runReview({ rawText: CONTRACT, partySide: 'supplier', rulePack: supplierPack });
-    expect(result.partySide).toBe('supplier');
+  it('空文本给出警告事件与人工复核结论，不记为成功审查', () => {
+    const { result, events } = runReview({ rawText: '   ', partySide: 'buyer' });
+    expect(events.find((e) => e.stage === 'intake')?.status).toBe('warning');
+    expect(result.findings.length).toBeGreaterThan(0);
+    expect(result.findings.every((f) => f.decision === 'needs_review')).toBe(true);
+  });
+
+  it('返回的规则包快照与界面后续编辑隔离', () => {
+    const pack = loadDefaultRulePack();
+    const { rulePack } = runReview({ rawText: CONTRACT, partySide: 'buyer', rulePack: pack });
+    pack.version = 42;
+    expect(rulePack.version).toBe(1);
+    expect(rulePack).not.toBe(pack);
+  });
+
+  it('场景与立场随输入写入结果', () => {
+    const { result } = runReview({ rawText: CONTRACT, contractType: 'manufacturing_procurement', partySide: 'buyer' });
+    expect(result.contractType).toBe('manufacturing_procurement');
+    expect(result.partySide).toBe('buyer');
   });
 });
