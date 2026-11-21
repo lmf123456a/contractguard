@@ -23,8 +23,8 @@
 |---|---|---|---|
 | A-08 公共类型双模式扩展 | A | Review | `ContractType`、`PartySide+employee`、`RulePack.contractType`；提案见 `docs/types-proposal-contract-modes.md`，**待 B/C 确认** |
 | A-09 模式路由与运行时校验 | A | Review | 采购 buyer 正常；supplier / employment 明确拒绝；规则包运行时校验；临时页立场标签篡改已删除 |
-| A-10 审计快照兼容与历史适配 | A | Todo | 第二轮：审查时锁定规则快照、旧记录兼容读取 |
-| A-11 事件唯一 ID 与失败反馈 | A | Todo | 第二轮：替换模块级自增 E0001 |
+| A-10 审计快照兼容与历史适配 | A | Review | `runReview` 返回锁定快照 `outcome.rulePack`，保存不再用界面当前规则包；旧记录标「旧版本数据」不丢失不误归类；损坏条目单独跳过；4 项兼容测试 |
+| A-11 事件唯一 ID 与失败反馈 | A | Review | 事件 ID 改 `crypto.randomUUID()`；空文本 intake 记 warning；唯一性与错误路径测试 |
 | A-12 回归、B/C 确认与 PR 合并 | A | Todo | 第三轮 |
 
 ## 未开始

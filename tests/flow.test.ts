@@ -59,6 +59,21 @@ describe('runReview 集成链路', () => {
     expect(() => runReview({ rawText: CONTRACT, partySide: 'buyer', rulePack: broken })).toThrow();
   });
 
+  it('空文本给出警告事件与人工复核结论，不记为成功审查', () => {
+    const { result, events } = runReview({ rawText: '   ', partySide: 'buyer' });
+    expect(events.find((e) => e.stage === 'intake')?.status).toBe('warning');
+    expect(result.findings.length).toBeGreaterThan(0);
+    expect(result.findings.every((f) => f.decision === 'needs_review')).toBe(true);
+  });
+
+  it('返回的规则包快照与界面后续编辑隔离', () => {
+    const pack = loadDefaultRulePack();
+    const { rulePack } = runReview({ rawText: CONTRACT, partySide: 'buyer', rulePack: pack });
+    pack.version = 42;
+    expect(rulePack.version).toBe(1);
+    expect(rulePack).not.toBe(pack);
+  });
+
   it('场景与立场随输入写入结果', () => {
     const { result } = runReview({ rawText: CONTRACT, contractType: 'manufacturing_procurement', partySide: 'buyer' });
     expect(result.contractType).toBe('manufacturing_procurement');

@@ -8,6 +8,8 @@ import { contractTypeLabel, partySideLabel } from '../data/samples/samples';
 export interface RunReviewOutcome {
   result: ReviewResult;
   events: AuditEvent[];
+  /** 本次审查实际使用的规则包深拷贝快照；保存历史时必须用它，而非界面当前编辑中的规则包。 */
+  rulePack: RulePack;
 }
 
 export interface RunReviewOptions {
@@ -30,11 +32,17 @@ export function runReview(options: RunReviewOptions): RunReviewOutcome {
     meta?: AuditEvent['meta'],
   ) => events.push(newEvent('', stage, status, summary, meta));
 
-  emit('intake', 'success', '接收合同文本并完成输入校验', {
-    characters: rawText.length,
-    contractType,
-    partySide,
-  });
+  const emptyText = !rawText.trim();
+  emit(
+    'intake',
+    emptyText ? 'warning' : 'success',
+    emptyText ? '合同文本为空，本次只能给出人工复核提示' : '接收合同文本并完成输入校验',
+    {
+      characters: rawText.length,
+      contractType,
+      partySide,
+    },
+  );
 
   let rulePack: RulePack;
   try {
@@ -91,5 +99,5 @@ export function runReview(options: RunReviewOptions): RunReviewOutcome {
   });
 
   assignReviewId(events, result.reviewId);
-  return { result, events };
+  return { result, events, rulePack: structuredClone(rulePack) };
 }

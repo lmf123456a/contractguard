@@ -53,7 +53,7 @@ export interface RulePack {
 ## 4. 兼容性影响
 
 - **旧规则包 JSON / 手写测试工厂**：必须显式补齐 `contractType`。`default-pack.json` 已补 `"contractType": "manufacturing_procurement"`；仓库内测试工厂均基于 `loadDefaultRulePack()` 派生，自动携带。
-- **B 的页面**：调用 `runReview` 时新 UI 必须显式传 `contractType`；过渡期未传时按采购合同处理（仅为旧测试兼容）。切换模式后不得沿用上一模式的审查结果与规则配置；界面不得自行修改 `rulePack.partySide`。
+- **B 的页面**：调用 `runReview` 时新 UI 必须显式传 `contractType`；过渡期未传时按采购合同处理（仅为旧测试兼容）。切换模式后不得沿用上一模式的审查结果与规则配置；界面不得自行修改 `rulePack.partySide`。另：`runReview` 返回值新增 `rulePack` 字段（本次审查锁定的规则包深拷贝快照，A-10），**保存历史必须用 `outcome.rulePack`**，不要用界面当前编辑中的规则包；此为附加字段，不破坏现有解构。
 - **C 的引擎**：`reviewContract(input)` 签名不变；采购规则回归测试保持通过。劳动合同执行器由 C 新增，A 不代写。
 - **旧 localStorage 审计记录**：缺少 `contractType` 的旧记录按「旧版本数据」兼容读取，不静默丢弃、不改写为劳动合同（A-10 第二轮落实并测试）。
 

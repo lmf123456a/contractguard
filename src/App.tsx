@@ -3,8 +3,8 @@ import type { AuditEvent, Finding, PartySide, ReviewResult, RulePack } from './t
 import type { AuditRecord } from './audit/types';
 import { runReview } from './app/reviewFlow';
 import { loadDefaultRulePack } from './data/rules/rules';
-import { contractSamples, partySideLabel } from './data/samples/samples';
-import { listReviewRecords, saveReviewRecord } from './audit/history';
+import { contractSamples, contractTypeLabel, partySideLabel } from './data/samples/samples';
+import { isLegacyRecord, listReviewRecords, saveReviewRecord } from './audit/history';
 import { exportReviewRecord, verifyExportJson } from './audit/export';
 
 // 首日最小闭环页面：仅用于验证「输入 → 判断 → 显示 → 记录 → 导出」全链路。
@@ -39,6 +39,7 @@ export default function App() {
   const [pack, setPack] = useState<RulePack>(() => loadDefaultRulePack());
   const [result, setResult] = useState<ReviewResult | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
+  const [reviewedPack, setReviewedPack] = useState<RulePack | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [records, setRecords] = useState<AuditRecord[]>(readRecords);
   const [notice, setNotice] = useState('');
@@ -60,11 +61,13 @@ export default function App() {
       const outcome = runReview({ rawText, contractType: 'manufacturing_procurement', partySide, rulePack: nextPack });
       setResult(outcome.result);
       setEvents(outcome.events);
+      setReviewedPack(outcome.rulePack);
       setSelectedId(null);
       setNotice('');
     } catch (error) {
       setResult(null);
       setEvents([]);
+      setReviewedPack(null);
       setNotice(error instanceof Error ? error.message : String(error));
     }
   }
@@ -81,9 +84,9 @@ export default function App() {
   }
 
   function saveCurrent() {
-    if (!result) return;
+    if (!result || !reviewedPack) return;
     try {
-      saveReviewRecord(result, pack, events);
+      saveReviewRecord(result, reviewedPack, events);
       setRecords(readRecords());
       setNotice('已保存到本机浏览器历史（不含完整合同原文）。');
     } catch (error) {
@@ -145,6 +148,7 @@ export default function App() {
               setRawText(s.text);
               setResult(null);
               setEvents([]);
+              setReviewedPack(null);
             }}
           >
             {s.title}
@@ -285,6 +289,8 @@ export default function App() {
           {records.map((r) => (
             <li key={r.recordId} className="flex flex-wrap items-center gap-2 rounded border border-neutral-200 p-2">
               <span className="text-neutral-500">{new Date(r.savedAt).toLocaleString()}</span>
+              <span>{isLegacyRecord(r) ? '旧版本数据' : contractTypeLabel[r.result.contractType]}</span>
+              <span className="text-neutral-500">{partySideLabel[r.result.partySide]}</span>
               <span>规则 v{r.rulePack.version}</span>
               <span className="text-neutral-500">
                 命中 {r.result.findings.filter((f) => f.decision === 'hit').length} · 复核{' '}
