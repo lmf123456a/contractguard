@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { runReview } from '../src/app/reviewFlow';
+import { loadDefaultRulePack } from '../src/data/rules/rules';
+import type { RulePack } from '../src/types/contract';
+
+const CONTRACT = `第一条 验收
+甲方于到货后 10 日内完成验收。
+
+第二条 付款
+甲方于验收合格后 75 日内付款。`;
+
+function packWithThreshold(days: number): RulePack {
+  const pack = loadDefaultRulePack();
+  return {
+    ...pack,
+    version: pack.version + 1,
+    rules: pack.rules.map((r) => (r.kind === 'payment_days_max' ? { ...r, thresholdDays: days } : r)),
+  };
+}
+
+describe('runReview 集成链路', () => {
+  it('一次真实调用产生完整阶段事件与结果', () => {
+    const { result, events } = runReview({ rawText: CONTRACT, partySide: 'buyer' });
+    expect(events.map((e) => e.stage)).toEqual(['intake', 'parse', 'rules_loaded', 'review', 'report']);
+    expect(new Set(events.map((e) => e.reviewId)).size).toBe(1);
+    expect(events[0].reviewId).toBe(result.reviewId);
+    expect(events.every((e) => Date.parse(e.timestamp) > 0)).toBe(true);
+    expect(result.findings.some((f) => f.ruleId === 'R-PAY-001' && f.decision === 'hit')).toBe(true);
+  });
+
+  it('阈值改为 90 天后付款超期告警消失，且规则版本被记录', () => {
+    const before = runReview({ rawText: CONTRACT, partySide: 'buyer' });
+    expect(before.result.ruleVersion).toBe(1);
+
+    const after = runReview({ rawText: CONTRACT, partySide: 'buyer', rulePack: packWithThreshold(90) });
+    expect(after.result.ruleVersion).toBe(2);
+    expect(after.result.findings.some((f) => f.ruleId === 'R-PAY-001' && f.decision === 'hit')).toBe(false);
+  });
+
+  it('脏规则包被拒绝进入引擎', () => {
+    const broken = packWithThreshold(0);
+    expect(() => runReview({ rawText: CONTRACT, partySide: 'buyer', rulePack: broken })).toThrow();
+  });
+
+  it('立场随输入写入结果', () => {
+    const { result } = runReview({ rawText: CONTRACT, partySide: 'supplier' });
+    expect(result.partySide).toBe('supplier');
+  });
+});

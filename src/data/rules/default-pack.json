@@ -1,0 +1,58 @@
+{
+  "id": "pack-mfg-demo",
+  "version": 1,
+  "partySide": "buyer",
+  "rules": [
+    {
+      "id": "R-PAY-001",
+      "name": "付款期限不超过 60 天",
+      "enabled": true,
+      "kind": "payment_days_max",
+      "target": "payment",
+      "thresholdDays": 60,
+      "severity": "high",
+      "basisType": "internal_policy",
+      "description": "模拟企业内部资金占用规则：采购合同付款期限自验收合格起不得超过阈值天数。非普遍适用的法律规定。"
+    },
+    {
+      "id": "R-ACC-002",
+      "name": "应具备验收条款",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "acceptance",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "企业内部采购合同模板要求明确约定验收方式与合格标准；未识别到时仅提示人工复核。"
+    },
+    {
+      "id": "R-DEL-003",
+      "name": "应具备交付条款",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "delivery",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "企业内部采购合同模板要求明确约定交付时间、地点与方式；未识别到时仅提示人工复核。"
+    },
+    {
+      "id": "R-BRE-004",
+      "name": "应具备违约责任条款",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "breach",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "企业内部采购合同模板要求约定双方违约责任；未识别到时仅提示人工复核。"
+    },
+    {
+      "id": "R-WAR-005",
+      "name": "应具备质量保修条款",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "warranty",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "企业内部采购合同模板要求约定质保期与保修责任；未识别到时仅提示人工复核。"
+    }
+  ]
+}

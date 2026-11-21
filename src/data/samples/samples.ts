@@ -1,0 +1,44 @@
+import samplePayment75 from './sample-payment-75.txt?raw';
+import samplePayment45 from './sample-payment-45.txt?raw';
+import sampleIncomplete from './sample-incomplete.txt?raw';
+import sampleWorkdays from './sample-payment-75-workdays.txt?raw';
+import type { PartySide } from '../../types/contract';
+
+export interface ContractSample {
+  id: string;
+  title: string;
+  purpose: string;
+  text: string;
+}
+
+export const contractSamples: ContractSample[] = [
+  {
+    id: 'sample-payment-75',
+    title: '样例 A · 付款期限 75 天',
+    purpose: '应命中内部 60 天上限规则',
+    text: samplePayment75,
+  },
+  {
+    id: 'sample-payment-45',
+    title: '样例 B · 付款期限 45 天',
+    purpose: '不应命中付款超期规则',
+    text: samplePayment45,
+  },
+  {
+    id: 'sample-incomplete',
+    title: '样例 C · 关键条款缺失',
+    purpose: '应输出「可能缺失，需人工复核」',
+    text: sampleIncomplete,
+  },
+  {
+    id: 'sample-payment-75-workdays',
+    title: '样例 D · 75 个工作日',
+    purpose: '工作日口径不得当作自然日计算',
+    text: sampleWorkdays,
+  },
+];
+
+export const partySideLabel: Record<PartySide, string> = {
+  buyer: '采购方立场',
+  supplier: '供应商立场',
+};
