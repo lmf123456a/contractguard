@@ -12,20 +12,22 @@
 | 接口契约 `src/types/contract.ts` | 三人 | Review | 已按规范第 3 节原文写入，**待 B、C 在 PR 上确认后冻结**；AuditRecord 与异步导出签名提案见 `docs/types-proposal-audit-record.md` |
 | 引擎基线（付款规则 + 必备条款） | C | Doing | 首日可跑通版本已入库，边界与误判修复归 C-01/C-06 |
 | 临时联调页面 | B | Doing | `src/App.tsx` 仅供首日联调（已接审计保存/导出/校验），正式页面见 B-01~B-06 |
-| A-02 `reviewFlow.runReview` | A | Review | `feature/audit`：接通引擎与事件，立场与规则包不一致时抛错阻止审查 |
-| A-03 真实审查事件 | A | Review | `feature/audit`：intake→rules_loaded→parse→review→report 各阶段真实时间戳，saved 由写入存储时追加 |
-| A-04 规则快照与历史存储 | A | Review | `feature/audit`：localStorage 存 result+快照+events，条款正文脱敏，上限 50 条，配额/损坏兜底；9 项测试 |
-| A-05 JSON 导出与 SHA-256 校验 | A | Review | `feature/audit`：稳定序列化 + Web Crypto SHA-256，篡改检测；6+4 项测试；PR #1 待 B/C 确认类型提案后合并 |
+| A-02 `reviewFlow.runReview` | A | Done | 已合入 main（PR #1）；接通引擎与事件，立场与规则包不一致时抛错阻止审查 |
+| A-03 真实审查事件 | A | Done | 已合入 main（PR #1）；intake→rules_loaded→parse→review→report 各阶段真实时间戳，saved 由写入存储时追加 |
+| A-04 规则快照与历史存储 | A | Done | 已合入 main（PR #1）；localStorage 存 result+快照+events，条款正文脱敏，上限 50 条，配额/损坏兜底；9 项测试 |
+| A-05 JSON 导出与 SHA-256 校验 | A | Done | 已合入 main（PR #1）；稳定序列化 + Web Crypto SHA-256，篡改检测；6+4 项测试；浏览器实测导出/校验/篡改失败 |
 
-## V0.2 双模式架构（`feature/contract-modes`，堆叠在 PR #1 之上）
+## V0.2 双模式架构（PR #1、#2 均已合入 main，2026-11-21）
+
+> 合并决定：负责人 A 于 2026-11-21 指示先行合并；两份类型提案由 B/C **事后追认**，如有异议走后续 PR 调整。
 
 | 任务 | 主责 | 状态 | 证据 / 待办 |
 |---|---|---|---|
-| A-08 公共类型双模式扩展 | A | Review | `ContractType`、`PartySide+employee`、`RulePack.contractType`；提案见 `docs/types-proposal-contract-modes.md`，**待 B/C 确认** |
-| A-09 模式路由与运行时校验 | A | Review | 采购 buyer 正常；supplier / employment 明确拒绝；规则包运行时校验；临时页立场标签篡改已删除 |
-| A-10 审计快照兼容与历史适配 | A | Review | `runReview` 返回锁定快照 `outcome.rulePack`，保存不再用界面当前规则包；旧记录标「旧版本数据」不丢失不误归类；损坏条目单独跳过；4 项兼容测试 |
-| A-11 事件唯一 ID 与失败反馈 | A | Review | 事件 ID 改 `crypto.randomUUID()`；空文本 intake 记 warning；唯一性与错误路径测试 |
-| A-12 回归、B/C 确认与 PR 合并 | A | Todo | 第三轮 |
+| A-08 公共类型双模式扩展 | A | Done | 已合入 main（PR #2）；`ContractType`、`PartySide+employee`、`RulePack.contractType`；提案见 `docs/types-proposal-contract-modes.md` |
+| A-09 模式路由与运行时校验 | A | Done | 已合入 main（PR #2）；采购 buyer 正常；supplier / employment 明确拒绝；12 项路由测试 |
+| A-10 审计快照兼容与历史适配 | A | Done | 已合入 main（PR #2）；`outcome.rulePack` 锁定快照；旧记录标「旧版本数据」；4 项兼容测试 + 浏览器实测 |
+| A-11 事件唯一 ID 与失败反馈 | A | Done | 已合入 main（PR #2）；事件 ID 为 UUID；空文本 intake warning；唯一性测试 |
+| A-12 回归、B/C 确认与集成 | A | Doing | main 合入后 64 项测试/构建/lint 通过；剩 B/C 追认提案与后续集成 |
 
 ## 未开始
 

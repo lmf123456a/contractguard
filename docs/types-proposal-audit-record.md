@@ -1,6 +1,6 @@
-# 接口变更提案：AuditRecord 与导出签名（待三人确认）
+# 接口变更提案：AuditRecord 与导出签名（B/C 追认中）
 
-状态：**提案，未合入**。按 AGENTS.md 约定，`src/types/contract.ts` 冻结字段的任何改动须三人同意。本提案先落在审计模块内实现，B/C 确认后走单独 PR 迁移。
+状态：**实现已随 PR #1 合入 main（2026-11-21，负责人 A 决定先行合并）**；`AuditRecord` 与异步导出签名仍落在审计模块内，迁移进 `src/types/contract.ts` 须 B/C 追认后走单独 PR。B/C 如有异议走后续 PR 调整。
 
 ## 提案 1：新增 `AuditRecord`
 
