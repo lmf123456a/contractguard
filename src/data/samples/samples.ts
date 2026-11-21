@@ -2,7 +2,7 @@ import samplePayment75 from './sample-payment-75.txt?raw';
 import samplePayment45 from './sample-payment-45.txt?raw';
 import sampleIncomplete from './sample-incomplete.txt?raw';
 import sampleWorkdays from './sample-payment-75-workdays.txt?raw';
-import type { PartySide } from '../../types/contract';
+import type { ContractType, PartySide } from '../../types/contract';
 
 export interface ContractSample {
   id: string;
@@ -41,4 +41,10 @@ export const contractSamples: ContractSample[] = [
 export const partySideLabel: Record<PartySide, string> = {
   buyer: '采购方立场',
   supplier: '供应商立场',
+  employee: '劳动者立场',
+};
+
+export const contractTypeLabel: Record<ContractType, string> = {
+  manufacturing_procurement: '制造业采购合同',
+  employment: '劳动合同',
 };

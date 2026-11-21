@@ -1,10 +1,12 @@
-export type PartySide = 'buyer' | 'supplier';
+export type ContractType = 'manufacturing_procurement' | 'employment';
+// supplier 暂留以兼容旧代码，比赛版不开放供应商规则；employee 只与 employment 配对
+export type PartySide = 'buyer' | 'supplier' | 'employee';
 export type Decision = 'hit' | 'pass' | 'needs_review';
 export type Severity = 'high' | 'medium' | 'low';
 
 export interface ReviewInput {
   rawText: string;
-  contractType: 'manufacturing_procurement';
+  contractType: ContractType;
   partySide: PartySide;
   rulePack: RulePack;
 }
@@ -32,6 +34,7 @@ export interface Rule {
 export interface RulePack {
   id: string;
   version: number; // 每次保存修改后递增
+  contractType: ContractType; // 适用合同场景，必填
   partySide: PartySide;
   rules: Rule[];
 }
