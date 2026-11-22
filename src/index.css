@@ -1,18 +1,312 @@
 @import 'tailwindcss';
 
+/* ============================================================
+   ContractGuard · 纸墨(Trustworthy Paper)主题
+   法务工具定位:暖纸底 + 墨蓝主色 + 衬线标题,克制的微动效。
+   全部通过 Tailwind v4 @theme 令牌重映射实现,零新增依赖。
+   ============================================================ */
+
+@theme {
+  /* 暖灰阶:替代 slate,统一纸张质感 */
+  --color-slate-50: #faf8f2;
+  --color-slate-100: #f1eee4;
+  --color-slate-200: #e3ddcd;
+  --color-slate-300: #cfc7b2;
+  --color-slate-400: #66604f;
+  --color-slate-500: #5b5445;
+  --color-slate-600: #5b5445;
+  --color-slate-700: #443e32;
+  --color-slate-800: #2c2820;
+  --color-slate-900: #1f1c16;
+
+  /* 墨蓝阶:替代 blue,文书蓝而非互联网蓝 */
+  --color-blue-50: #eff3f7;
+  --color-blue-100: #dbe4ee;
+  --color-blue-200: #b5c8db;
+  --color-blue-300: #8aa6c3;
+  --color-blue-400: #5c80a5;
+  --color-blue-500: #3a6288;
+  --color-blue-600: #294d70;
+  --color-blue-700: #203d5a;
+  --color-blue-800: #182f45;
+  --color-blue-900: #122232;
+
+  /* 风险语义色:与暖纸协调的微调版(红=命中 黄=复核 绿=通过)。
+     只允许用于风险/系统状态,不得挪作装饰(见 design.md 红线 3)。 */
+  --color-red-50: #fdf1ee;
+  --color-red-100: #f8ddd6;
+  --color-red-200: #f0c4b8;
+  --color-red-400: #cf7c64;
+  --color-red-600: #b64530;
+  --color-red-700: #9c3a28;
+  --color-amber-50: #fbf4e0;
+  --color-amber-100: #f6e7c0;
+  --color-amber-200: #ecd394;
+  --color-amber-300: #ddbb63;
+  --color-amber-400: #d2a54a;
+  --color-amber-500: #b8892e;
+  --color-amber-600: #9d7325;
+  --color-amber-700: #86621f;
+  --color-amber-800: #6d511d;
+  --color-emerald-50: #eef5ee;
+  --color-emerald-100: #dbecdc;
+  --color-emerald-200: #b6d7b8;
+  --color-emerald-400: #5c9e6f;
+  --color-emerald-600: #2f7a45;
+  --color-emerald-700: #276539;
+
+  /* 字体:正文无衬线,标题与合同正文衬线(文书感) */
+  --font-display: 'Georgia', 'Times New Roman', 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+}
+
+:root {
+  --cg-paper: #f5f2ea;
+  --cg-card: #fffdf8;
+  --cg-ink: #122232;
+  --cg-primary: #294d70;
+  --cg-line: #e3ddcd;
+  --cg-text: #26221a;
+  --cg-text-2: #5b5445;
+  --cg-text-3: #66604f;
+  --cg-shadow-card: 0 1px 2px rgb(38 34 26 / 0.05), 0 4px 16px rgb(38 34 26 / 0.05);
+  --cg-shadow-lift: 0 2px 4px rgb(38 34 26 / 0.08), 0 10px 28px rgb(38 34 26 / 0.12);
+  /* 原文高亮与卡片徽章同一语义族:命中=红系,复核=琥珀系 */
+  --cg-hit: #f2cec0;
+  --cg-review: #f7e6b8;
+  --cg-selected: #eda35c;
+}
+
 body {
   margin: 0;
   font-family: system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  background: #f6f7f9;
-  color: #1a1d21;
+  background: var(--cg-paper);
+  color: var(--cg-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 标题衬线化:页面 h1/h2/h3 一律用文书衬线体 */
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+  color: var(--cg-ink);
+}
+
+.cg-logo {
+  font-family: var(--font-display);
+  letter-spacing: 0.02em;
+}
+
+/* ---------- 卡片与表面 ---------- */
+section.bg-white,
+li.bg-white,
+div.bg-white {
+  background: var(--cg-card);
+}
+
+section.rounded-xl,
+li.rounded-xl,
+li.rounded-lg {
+  box-shadow: var(--cg-shadow-card);
+}
+
+/* ---------- 按钮 ---------- */
+button.bg-blue-600 {
+  background: linear-gradient(180deg, #33587d, var(--cg-primary));
+  box-shadow: 0 1px 2px rgb(18 34 50 / 0.35);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    filter 0.15s ease;
+}
+button.bg-blue-600:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: var(--cg-shadow-lift);
+}
+button.bg-blue-600:active:not(:disabled) {
+  transform: translateY(0);
+  filter: brightness(0.96);
+}
+
+button.bg-blue-600:disabled {
+  background: var(--cg-line);
+  color: var(--cg-text-3);
+  box-shadow: none;
+}
+
+/* 输入控件的统一焦点态 */
+textarea,
+input,
+select {
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+/* 合同输入与衬线原文查看器保持同一文书质感 */
+textarea.cg-doc,
+section.rounded-xl > textarea {
+  font-family: var(--font-display);
+  line-height: 1.9;
+}
+textarea:focus,
+input:focus,
+select:focus {
+  outline: none;
+  border-color: var(--cg-primary);
+  box-shadow: 0 0 0 3px rgb(41 77 112 / 0.25);
+}
+input[type='checkbox'] {
+  accent-color: var(--cg-primary);
+  width: 1rem;
+  height: 1rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cg-primary);
+  outline-offset: 2px;
+}
+
+/* 墨色导航内的焦点环需要更亮的蓝 */
+nav button:focus-visible {
+  outline-color: #b5c8db;
+}
+
+/* ---------- 模式卡:hover 微浮起 + 左侧墨条 ---------- */
+.cg-mode-card {
+  position: relative;
+  overflow: hidden;
+}
+.cg-mode-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(180deg, var(--cg-primary), var(--cg-ink));
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.cg-mode-card:hover::before,
+.cg-mode-card[aria-pressed='true']::before {
+  opacity: 1;
+}
+.cg-mode-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--cg-shadow-lift);
+}
+
+/* ---------- 合同正文:衬线 + 稿纸行距 ---------- */
+.cg-doc {
+  font-family: var(--font-display);
+  line-height: 2.1;
+  color: #2c2820;
 }
 
 mark.contract-hit {
-  background: #ffe08a;
-  color: #1a1d21;
+  background: var(--cg-hit);
+  color: #26221a;
+  border-radius: 2px;
+  border-bottom: 1px solid #b64530;
+  padding: 0.05em 0.1em;
 }
 
 mark.contract-selected {
-  background: #ff9d3c;
-  color: #1a1d21;
+  background: var(--cg-selected);
+  color: #26221a;
+  border-radius: 2px;
+  padding: 0.05em 0.1em;
+  animation: cg-mark-pulse 0.7s ease-out 2;
+}
+
+mark.contract-review {
+  background: var(--cg-review);
+  color: #26221a;
+  border-bottom: 1px dashed #b8892e;
+  border-radius: 2px;
+  padding: 0.05em 0.1em;
+}
+
+/* ---------- 审计时间轴:竖线 + 圆点(Aceternity Timeline 的纯 CSS 复刻) ---------- */
+.cg-timeline {
+  position: relative;
+  padding-left: 1.1rem;
+}
+.cg-timeline::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 0.4rem;
+  bottom: 0.4rem;
+  width: 2px;
+  background: linear-gradient(180deg, var(--cg-line), rgb(41 77 112 / 0.45), var(--cg-line));
+}
+.cg-timeline > li {
+  position: relative;
+}
+.cg-timeline > li > span:first-child {
+  position: absolute;
+  left: -1.1rem;
+  top: 0.45rem;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--cg-card);
+  box-shadow: 0 0 0 1px var(--cg-line);
+}
+
+/* ---------- 动效 ---------- */
+@keyframes cg-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cg-mark-pulse {
+  0% {
+    background: #fff6e6;
+  }
+  100% {
+    background: var(--cg-selected);
+  }
+}
+
+.cg-fade-up {
+  animation: cg-fade-up 0.35s ease-out backwards;
+}
+
+/* 结果卡错峰淡入(最多 10 项,超出同延迟) */
+.cg-findings > li {
+  animation: cg-fade-up 0.35s ease-out backwards;
+}
+.cg-findings > li:nth-child(1) { animation-delay: 0ms; }
+.cg-findings > li:nth-child(2) { animation-delay: 55ms; }
+.cg-findings > li:nth-child(3) { animation-delay: 110ms; }
+.cg-findings > li:nth-child(4) { animation-delay: 165ms; }
+.cg-findings > li:nth-child(5) { animation-delay: 220ms; }
+.cg-findings > li:nth-child(6) { animation-delay: 275ms; }
+.cg-findings > li:nth-child(7) { animation-delay: 330ms; }
+.cg-findings > li:nth-child(8) { animation-delay: 385ms; }
+.cg-findings > li:nth-child(n + 9) { animation-delay: 440ms; }
+
+/* 页头与主区块入场 */
+header.mb-4,
+section.rounded-xl {
+  animation: cg-fade-up 0.3s ease-out backwards;
+}
+
+/* ---------- 无障碍:尊重减弱动态偏好 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
