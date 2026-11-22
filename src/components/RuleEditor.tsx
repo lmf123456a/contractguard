@@ -115,7 +115,7 @@ export function RuleEditor({ pack, onSaved, readOnly = false }: Props) {
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
         {readOnly ? (
-          <p className="text-xs text-slate-400">历史版本只读，不能保存；如需生效请在上方「以此内容新建版本」。</p>
+          <p className="text-xs text-slate-500">历史版本只读，不能保存；如需生效请在上方「以此内容新建版本」。</p>
         ) : (
           <>
             <button

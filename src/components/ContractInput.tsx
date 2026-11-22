@@ -29,12 +29,12 @@ export function ContractInput({ value, onChange, samples, samplesNote }: Props) 
         <p className="mt-3 text-sm text-slate-700">
           将合同文本粘贴到下方，或<span className="text-blue-600">选择虚构样例</span>
         </p>
-        <p className="mt-1 text-xs text-slate-400">仅支持文本粘贴 · 正文只在浏览器本地处理，不上传服务器</p>
+        <p className="mt-1 text-xs text-slate-500">仅支持文本粘贴 · 正文只在浏览器本地处理，不上传服务器</p>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-slate-500">虚构样例（一键填入，仅演示）</span>
-        <span className="ml-auto text-xs text-slate-400">{value.length} 字</span>
+        <span className="ml-auto text-xs text-slate-500">{value.length} 字</span>
         <button
           type="button"
           className="rounded border border-slate-300 px-2 py-1 text-xs hover:border-red-400 hover:text-red-600 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400"
@@ -80,7 +80,7 @@ export function ContractInput({ value, onChange, samples, samplesNote }: Props) 
       {empty && (
         <p className="mt-2 text-xs text-slate-500">尚未输入合同文本：粘贴正文或选择虚构样例后才能开始审查。</p>
       )}
-      <p className="mt-2 text-xs text-slate-400">
+      <p className="mt-2 text-xs text-slate-500">
         隐私提示：正文只在你的浏览器内解析，不调用第三方分析服务；演示请只使用虚构样例。
       </p>
     </section>

@@ -22,7 +22,7 @@ const STATUS_LABEL: Record<AuditEvent['status'], string> = {
 /** 审计时间轴：只展示真实发生的事件节点，不虚构检索或人工审批阶段。 */
 export function AuditTimeline({ events, layout = 'vertical' }: Props) {
   if (events.length === 0) {
-    return <p className="text-sm text-slate-400">本次记录没有可展示的执行事件。</p>;
+    return <p className="text-sm text-slate-500">本次记录没有可展示的执行事件。</p>;
   }
   if (layout === 'horizontal') {
     // 直线流程图：连接线从首个节点中心到末个节点中心，摘要小字挂在阶段名下方
@@ -41,8 +41,8 @@ export function AuditTimeline({ events, layout = 'vertical' }: Props) {
               aria-hidden
             />
             <p className="mt-2 text-xs font-medium text-slate-700">{STAGE_LABEL[e.stage]}</p>
-            <p className="mt-0.5 break-words text-[11px] leading-4 text-slate-400">{e.summary}</p>
-            <p className="mt-0.5 text-[11px] text-slate-300">{new Date(e.timestamp).toLocaleTimeString()}</p>
+            <p className="mt-0.5 break-words text-[11px] leading-4 text-slate-500">{e.summary}</p>
+            <p className="mt-0.5 text-[11px] text-slate-500">{new Date(e.timestamp).toLocaleTimeString()}</p>
           </li>
         ))}
       </ol>
@@ -56,8 +56,8 @@ export function AuditTimeline({ events, layout = 'vertical' }: Props) {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{STAGE_LABEL[e.stage]}</span>
-              <span className="text-xs text-slate-400">{STATUS_LABEL[e.status]}</span>
-              <span className="text-xs text-slate-400">{new Date(e.timestamp).toLocaleTimeString()}</span>
+              <span className="text-xs text-slate-500">{STATUS_LABEL[e.status]}</span>
+              <span className="text-xs text-slate-500">{new Date(e.timestamp).toLocaleTimeString()}</span>
             </div>
             <p className="text-slate-600">{e.summary}</p>
           </div>

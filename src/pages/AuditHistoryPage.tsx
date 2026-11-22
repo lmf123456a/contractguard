@@ -233,7 +233,7 @@ export function AuditHistoryPage({ onRecordsChanged, focusRecordId = null }: Pro
           />
           全选当前 {visible.length} 条
         </label>
-        <span className="text-xs text-slate-400">已选 {selected.length} 条</span>
+        <span className="text-xs text-slate-500">已选 {selected.length} 条</span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -305,13 +305,13 @@ export function AuditHistoryPage({ onRecordsChanged, focusRecordId = null }: Pro
                 {expanded && (
                   <div className="mt-3 border-t border-slate-100 pt-3">
                     <h3 className="mb-2 text-sm font-semibold">正文详情</h3>
-                    <p className="mb-2 text-xs text-slate-400">
+                    <p className="mb-2 text-xs text-slate-500">
                       历史不保存完整原文，以下仅为审查时留下的短引文与结论。
                     </p>
                     <ul className="max-h-64 space-y-2 overflow-auto text-sm">
                       {r.result.findings.map((f) => (
                         <li key={f.id} className="rounded border border-slate-100 p-2">
-                          <span className="text-xs text-slate-400">
+                          <span className="text-xs text-slate-500">
                             {DECISION_LABEL[f.decision]} · {f.ruleId}
                           </span>
                           {f.quote && <p className="mt-1 text-slate-700">「{f.quote}」</p>}
@@ -331,8 +331,8 @@ export function AuditHistoryPage({ onRecordsChanged, focusRecordId = null }: Pro
 
       <section className="mt-6 rounded-xl border border-slate-200 bg-white p-4">
         <h2 className="font-semibold">导出完整性校验</h2>
-        <p className="mt-1 text-xs text-slate-400">
-          粘贴导出的 JSON（单条对象或批量数组）即可校验；改动其中任何字段后再校验，应当失败。
+        <p className="mt-1 text-xs text-slate-500">
+          粘贴导出的 JSON（单条对象或批量数组）即可校验；SHA-256 摘要覆盖记录内容本身，改动记录中任何字段后再校验应当失败（导出时间等外层字段不在摘要范围内）。
         </p>
         <div className="mt-3 flex flex-wrap items-start gap-2 text-sm">
           <button

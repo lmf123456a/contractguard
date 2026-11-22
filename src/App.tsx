@@ -14,10 +14,10 @@ import { modeInfo } from './components/modes';
 // B 正式入口外壳：顶栏 + 全局左侧栏 + 主内容区；页面实现在 src/pages/。
 type View = 'workbench' | 'result' | 'rules' | 'audit';
 
-const NAV_ITEMS: { view: View; label: string }[] = [
-  { view: 'workbench', label: '审查工作台' },
-  { view: 'rules', label: '规则中心' },
-  { view: 'audit', label: '审计历史' },
+const NAV_ITEMS: { view: View; label: string; short: string }[] = [
+  { view: 'workbench', label: '审查工作台', short: '工作台' },
+  { view: 'rules', label: '规则中心', short: '规则' },
+  { view: 'audit', label: '审计历史', short: '审计' },
 ];
 
 function DocIcon() {
@@ -197,7 +197,8 @@ export default function App() {
                 }`}
                 onClick={() => setView(item.view)}
               >
-                {item.label}
+                <span className="hidden sm:inline">{item.label}</span>
+                <span className="sm:hidden">{item.short}</span>
               </button>
             ))}
           </nav>
@@ -209,7 +210,7 @@ export default function App() {
 
       <div className="flex flex-1">
         <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white p-3 md:block" aria-label="样例与最近记录">
-          <p className="px-2 pb-1 pt-2 text-xs font-medium text-slate-400">合同样例</p>
+          <p className="px-2 pb-1 pt-2 text-xs font-medium text-slate-500">合同样例</p>
           {sampleGroups.map((group) => {
             const items = contractSamples.filter((s) => s.group === group);
             const isCollapsed = collapsedGroups.includes(group);
@@ -227,7 +228,7 @@ export default function App() {
                     <ChevronIcon open={!isCollapsed} />
                   </span>
                   <span className="font-medium">{sampleGroupLabel[group]}</span>
-                  <span className="ml-auto text-xs text-slate-400">{items.length}</span>
+                  <span className="ml-auto text-xs text-slate-500">{items.length}</span>
                 </button>
                 {!isCollapsed &&
                   (items.length > 0 ? (
@@ -245,22 +246,22 @@ export default function App() {
                             </span>
                             <span className="min-w-0">
                               <span className="block truncate">{s.title}</span>
-                              <span className="block truncate text-xs text-slate-400">{s.purpose}</span>
+                              <span className="block truncate text-xs text-slate-500">{s.purpose}</span>
                             </span>
                           </button>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="px-2 py-1 pl-6 text-xs text-slate-400">暂无样例：虚构样例将随该场景规则包交付后提供。</p>
+                    <p className="px-2 py-1 pl-6 text-xs text-slate-500">暂无样例：虚构样例将随该场景规则包交付后提供。</p>
                   ))}
               </div>
             );
           })}
 
-          <p className="px-2 pb-1 pt-4 text-xs font-medium text-slate-400">最近记录</p>
+          <p className="px-2 pb-1 pt-4 text-xs font-medium text-slate-500">最近记录</p>
           {recentRecords.length === 0 ? (
-            <p className="px-2 text-xs text-slate-400">暂无记录：完成审查并保存后显示。</p>
+            <p className="px-2 text-xs text-slate-500">暂无记录：完成审查并保存后显示。</p>
           ) : (
             <ul className="space-y-1">
               {recentRecords.map((r) => (
@@ -277,7 +278,7 @@ export default function App() {
                       <span className="block truncate">
                         {isLegacyRecord(r) ? '旧版本数据' : contractTypeLabel[r.result.contractType]}
                       </span>
-                      <span className="block truncate text-xs text-slate-400">
+                      <span className="block truncate text-xs text-slate-500">
                         {new Date(r.savedAt).toLocaleString()}
                       </span>
                     </span>

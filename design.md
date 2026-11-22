@@ -18,7 +18,7 @@
 | 分隔线 `--cg-line` | `#E5E6EB` | 所有边框、分割线、禁用按钮底 |
 | 正文 `--cg-text` | `#1D2129` | 主要文字 |
 | 次文本 `--cg-text-2` | `#4E5969` | 说明文字 |
-| 弱文本 `--cg-text-3` | `#86909C` | 时间戳、字数、占位(白底对比度 ≥4.5:1) |
+| 弱文本 `--cg-text-3` | `#86909C` | 仅装饰性图标与禁用态文字(白底对比度约 3.2:1,未达 AA);承载信息的时间戳、字数、空态、说明一律用次文本 `--cg-text-2` |
 | 主按钮渐变 `--cg-grad-primary` | `linear-gradient(90deg, #3D7FFF, #7B61FF)` | 仅主 CTA |
 | 卡阴影 `--cg-shadow-card` / 浮起 `--cg-shadow-lift` | 见 index.css | 静态卡 / hover 浮起 |
 

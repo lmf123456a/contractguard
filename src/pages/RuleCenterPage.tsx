@@ -73,7 +73,7 @@ export function RuleCenterPage({ mode, pack, history, onSaved }: Props) {
                 启用 {pack.rules.filter((r) => r.enabled).length}/{pack.rules.length} 项
               </span>
             </div>
-            <p className="mt-2 text-xs text-slate-400">
+            <p className="mt-2 text-xs text-slate-500">
               场景与立场为只读字段，不能通过修改它们绕过校验。规则编辑副本与版本历史仅保存在本次会话内存中，刷新页面后恢复默认（是否持久化由团队统一决定）。
             </p>
           </section>

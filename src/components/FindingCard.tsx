@@ -68,7 +68,7 @@ export function FindingCard({ finding, ruleName, selected, canLocate, onLocate }
       {finding.quote ? (
         <p className="mt-1 rounded bg-slate-50 px-2 py-1 text-sm text-slate-700">「{finding.quote}」</p>
       ) : (
-        finding.decision !== 'pass' && <p className="mt-1 text-xs text-slate-400">未在文中可靠定位对应原文</p>
+        finding.decision !== 'pass' && <p className="mt-1 text-xs text-slate-500">未在文中可靠定位对应原文</p>
       )}
       <p className="mt-2 text-sm">{finding.reason}</p>
       <p className="mt-1 text-sm text-slate-500">建议：{finding.suggestion}</p>

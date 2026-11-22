@@ -94,7 +94,7 @@ export function ResultPage({ outcome, reviewedText, rulesChanged = false, onReru
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <SourceHighlighter
           rawText={reviewedText}
           findings={result.findings}
@@ -154,7 +154,7 @@ export function ResultPage({ outcome, reviewedText, rulesChanged = false, onReru
                   }`}
                 >
                   {opt.label}
-                  <span className="ml-1 tabular-nums text-slate-400">{opt.count}</span>
+                  <span className="ml-1 tabular-nums text-slate-500">{opt.count}</span>
                 </button>
               ))}
             </div>
@@ -180,7 +180,7 @@ export function ResultPage({ outcome, reviewedText, rulesChanged = false, onReru
         </section>
       </div>
 
-      <p className="mt-4 text-xs text-slate-400">
+      <p className="mt-4 text-xs text-slate-500">
         以上为规则初筛结果，不构成法律意见；「需人工复核」表示证据不足，并非已证实违法或条款缺失。
       </p>
     </div>

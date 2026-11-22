@@ -30,6 +30,8 @@ export function WorkbenchPage({
   const open = isModeOpen(mode, info.partySide);
   const ready = canStartReview(mode, info.partySide, rawText);
   const isEmployment = mode === 'employment';
+  const enabledCount = rulePack ? rulePack.rules.filter((r) => r.enabled).length : 0;
+  const noRules = open && rulePack !== null && enabledCount === 0;
 
   return (
     <div className="mx-auto max-w-4xl p-4 sm:p-6">
@@ -89,7 +91,7 @@ export function WorkbenchPage({
               <li key={label} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
                 <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-slate-300" />
                 <span>{label}</span>
-                <span className="ml-auto shrink-0 text-xs text-slate-400">待交付</span>
+                <span className="ml-auto shrink-0 text-xs text-slate-500">待交付</span>
               </li>
             ))}
           </ul>
@@ -103,11 +105,18 @@ export function WorkbenchPage({
         samplesNote={isEmployment ? '劳动合同虚构样例将在审查引擎交付并验收后提供。' : undefined}
       />
 
+      {noRules && (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">
+          当前规则包已停用全部规则：审查不会执行任何检查，也不会给出「通过」结论。请先到规则中心启用至少一项规则。
+        </div>
+      )}
+
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         <button
           type="button"
           className="rounded-md bg-blue-600 px-8 py-2.5 text-sm font-medium text-white disabled:cursor-not-allowed"
-          disabled={!ready}
+          disabled={!ready || noRules}
+          title={noRules ? '没有启用任何规则，无法开始审查' : undefined}
           onClick={onStartReview}
         >
           {open ? '开始合同审查' : '劳动合同规则准备中'}
@@ -122,7 +131,7 @@ export function WorkbenchPage({
           </button>
         )}
       </div>
-      <p className="mt-3 text-center text-xs text-slate-400">
+      <p className="mt-3 text-center text-xs text-slate-500">
         {rulePack
           ? `规则包 ${rulePack.id} · v${rulePack.version} · 启用 ${rulePack.rules.filter((r) => r.enabled).length}/${rulePack.rules.length} 项`
           : '规则包未交付'}
