@@ -30,6 +30,11 @@ export function RuleEditor({ pack, onSaved }: Props) {
     setNotice(null);
   }
 
+  function setAllEnabled(enabled: boolean) {
+    setDraft((rules) => rules.map((r) => ({ ...r, enabled })));
+    setNotice(null);
+  }
+
   function save() {
     const outcome = saveRuleDraft(pack, draft);
     if (!outcome.changed) {
@@ -44,8 +49,31 @@ export function RuleEditor({ pack, onSaved }: Props) {
     setNotice({ ok: true, text: `已保存为 v${outcome.pack.version}。已完成的审查不受影响，如需生效请重新审查。` });
   }
 
+  const enabledCount = draft.filter((r) => r.enabled).length;
+  const changedCount = draft.filter((r, i) => JSON.stringify(r) !== JSON.stringify(pack.rules[i])).length;
+
   return (
     <div>
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+        <span className="text-slate-500">批量操作：</span>
+        <button
+          type="button"
+          onClick={() => setAllEnabled(true)}
+          disabled={draft.every((r) => r.enabled)}
+          className="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:border-blue-400 hover:text-blue-700 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400"
+        >
+          全部启用
+        </button>
+        <button
+          type="button"
+          onClick={() => setAllEnabled(false)}
+          disabled={draft.every((r) => !r.enabled)}
+          className="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:border-blue-400 hover:text-blue-700 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400"
+        >
+          全部停用
+        </button>
+        <span className="ml-auto text-slate-500">启用 {enabledCount}/{draft.length} 项</span>
+      </div>
       <ul className="space-y-3">
         {draft.map((rule) => (
           <li key={rule.id} className="rounded-lg border border-slate-200 bg-white p-3">
@@ -87,7 +115,7 @@ export function RuleEditor({ pack, onSaved }: Props) {
           className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
           onClick={save}
         >
-          保存变更（版本 +1）
+          {changedCount > 0 ? `保存 ${changedCount} 项变更（版本 +1）` : '保存变更（版本 +1）'}
         </button>
         <button
           type="button"

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { RunReviewOutcome } from '../app/reviewFlow';
+import type { Decision } from '../types/contract';
 import { contractTypeLabel, partySideLabel } from '../data/samples/samples';
 import { saveReviewRecord } from '../audit/history';
 import { SourceHighlighter } from '../components/SourceHighlighter';
@@ -21,6 +22,8 @@ export function ResultPage({ outcome, reviewedText, rulesChanged = false, onReru
   const { result, rulePack } = outcome;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [query, setQuery] = useState('');
+  const [decisionFilter, setDecisionFilter] = useState<'all' | Decision>('all');
 
   const locatableIds = useMemo(() => getLocatableIds(reviewedText, result.findings), [reviewedText, result.findings]);
   const ruleNames = useMemo(() => new Map(rulePack.rules.map((r) => [r.id, r.name])), [rulePack]);
@@ -28,6 +31,18 @@ export function ResultPage({ outcome, reviewedText, rulesChanged = false, onReru
   const hitCount = result.findings.filter((f) => f.decision === 'hit').length;
   const reviewCount = result.findings.filter((f) => f.decision === 'needs_review').length;
   const passCount = result.findings.filter((f) => f.decision === 'pass').length;
+
+  const visibleFindings = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return result.findings.filter((f) => {
+      if (decisionFilter !== 'all' && f.decision !== decisionFilter) return false;
+      if (!q) return true;
+      const name = ruleNames.get(f.ruleId) ?? f.ruleId;
+      return `${name} ${f.ruleId} ${f.quote ?? ''} ${f.reason} ${f.suggestion}`.toLowerCase().includes(q);
+    });
+  }, [result.findings, query, decisionFilter, ruleNames]);
+
+  const isFiltering = query.trim().length > 0 || decisionFilter !== 'all';
 
   function saveRecord() {
     try {
@@ -87,6 +102,9 @@ export function ResultPage({ outcome, reviewedText, rulesChanged = false, onReru
         <section className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="mb-2 flex items-center gap-2">
             <h2 className="font-semibold">检查结果（{result.findings.length} 项）</h2>
+            {isFiltering && (
+              <span className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">筛选中 {visibleFindings.length} 项</span>
+            )}
             <button
               type="button"
               className="ml-auto rounded border border-slate-300 px-3 py-1 text-xs text-slate-700 hover:border-blue-400 hover:text-blue-700"
@@ -105,18 +123,57 @@ export function ResultPage({ outcome, reviewedText, rulesChanged = false, onReru
               {saveNotice.text}
             </p>
           )}
-          <ul className="cg-findings max-h-[32rem] space-y-2 overflow-auto">
-            {result.findings.map((f) => (
-              <FindingCard
-                key={f.id}
-                finding={f}
-                ruleName={ruleNames.get(f.ruleId) ?? f.ruleId}
-                selected={selectedId === f.id}
-                canLocate={locatableIds.has(f.id)}
-                onLocate={setSelectedId}
-              />
-            ))}
-          </ul>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜索规则名 / 原文 / 建议…"
+              aria-label="搜索风险项"
+              className="min-w-40 flex-1 rounded border border-slate-300 px-2 py-1 text-sm"
+            />
+            <div className="flex flex-wrap gap-1" role="group" aria-label="按结论筛选">
+              {([
+                { key: 'all', label: '全部', count: result.findings.length },
+                { key: 'hit', label: '命中', count: hitCount },
+                { key: 'needs_review', label: '需复核', count: reviewCount },
+                { key: 'pass', label: '通过', count: passCount },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  aria-pressed={decisionFilter === opt.key}
+                  onClick={() => setDecisionFilter(opt.key)}
+                  className={`rounded border px-2 py-1 text-xs ${
+                    decisionFilter === opt.key
+                      ? 'border-blue-500 bg-blue-50 font-medium text-blue-700'
+                      : 'border-slate-300 text-slate-600 hover:border-blue-400'
+                  }`}
+                >
+                  {opt.label}
+                  <span className="ml-1 tabular-nums text-slate-400">{opt.count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          {visibleFindings.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">
+              没有匹配的风险项，换个关键词或点「全部」清除筛选。
+            </p>
+          ) : (
+            <ul className="cg-findings max-h-[32rem] space-y-2 overflow-auto">
+              {visibleFindings.map((f) => (
+                <FindingCard
+                  key={f.id}
+                  finding={f}
+                  ruleName={ruleNames.get(f.ruleId) ?? f.ruleId}
+                  selected={selectedId === f.id}
+                  canLocate={locatableIds.has(f.id)}
+                  onLocate={setSelectedId}
+                />
+              ))}
+            </ul>
+          )}
         </section>
       </div>
 
