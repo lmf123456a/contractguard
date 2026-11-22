@@ -51,7 +51,20 @@ export function FindingCard({ finding, ruleName, selected, canLocate, onLocate }
         )}
       </div>
 
-      <p className="mt-2 text-sm font-medium">{ruleName}</p>
+      <p className="mt-2 text-sm font-medium">
+        {canLocate ? (
+          <button
+            type="button"
+            title="点击定位到合同原文上下文"
+            className="cursor-pointer transition-colors hover:text-blue-600"
+            onClick={() => onLocate(finding.id)}
+          >
+            {ruleName}
+          </button>
+        ) : (
+          ruleName
+        )}
+      </p>
       {finding.quote ? (
         <p className="mt-1 rounded bg-slate-50 px-2 py-1 text-sm text-slate-700">「{finding.quote}」</p>
       ) : (

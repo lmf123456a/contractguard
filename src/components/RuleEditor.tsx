@@ -6,6 +6,8 @@ interface Props {
   pack: RulePack;
   /** 校验通过并真正产生新版本时回调；父级负责更新共享状态。 */
   onSaved: (next: RulePack) => void;
+  /** 历史版本回看：全部控件禁用，不出现保存操作。 */
+  readOnly?: boolean;
 }
 
 const KIND_LABEL: Record<Rule['kind'], string> = {
@@ -14,7 +16,7 @@ const KIND_LABEL: Record<Rule['kind'], string> = {
 };
 
 /** 规则编辑器：只改阈值与启停；场景与立场只读，保存必须过 validateRulePack。 */
-export function RuleEditor({ pack, onSaved }: Props) {
+export function RuleEditor({ pack, onSaved, readOnly = false }: Props) {
   const [draft, setDraft] = useState<Rule[]>(() => structuredClone(pack.rules));
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -59,7 +61,7 @@ export function RuleEditor({ pack, onSaved }: Props) {
         <button
           type="button"
           onClick={() => setAllEnabled(true)}
-          disabled={draft.every((r) => r.enabled)}
+          disabled={readOnly || draft.every((r) => r.enabled)}
           className="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:border-blue-400 hover:text-blue-700 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400"
         >
           全部启用
@@ -67,7 +69,7 @@ export function RuleEditor({ pack, onSaved }: Props) {
         <button
           type="button"
           onClick={() => setAllEnabled(false)}
-          disabled={draft.every((r) => !r.enabled)}
+          disabled={readOnly || draft.every((r) => !r.enabled)}
           className="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:border-blue-400 hover:text-blue-700 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400"
         >
           全部停用
@@ -85,6 +87,7 @@ export function RuleEditor({ pack, onSaved }: Props) {
                 <input
                   type="checkbox"
                   checked={rule.enabled}
+                  disabled={readOnly}
                   onChange={(e) => patchRule(rule.id, { enabled: e.target.checked })}
                 />
                 启用
@@ -98,6 +101,7 @@ export function RuleEditor({ pack, onSaved }: Props) {
                   type="number"
                   min={1}
                   step={1}
+                  disabled={readOnly}
                   className="w-20 rounded border border-slate-300 px-2 py-1"
                   value={rule.thresholdDays ?? ''}
                   onChange={(e) => patchRule(rule.id, { thresholdDays: Number(e.target.value) })}
@@ -110,23 +114,31 @@ export function RuleEditor({ pack, onSaved }: Props) {
       </ul>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-          onClick={save}
-        >
-          {changedCount > 0 ? `保存 ${changedCount} 项变更（版本 +1）` : '保存变更（版本 +1）'}
-        </button>
-        <button
-          type="button"
-          className="rounded border border-slate-300 px-3 py-2 text-sm hover:border-blue-400"
-          onClick={() => {
-            setDraft(structuredClone(pack.rules));
-            setNotice(null);
-          }}
-        >
-          放弃草稿
-        </button>
+        {readOnly ? (
+          <p className="text-xs text-slate-400">历史版本只读，不能保存；如需生效请在上方「以此内容新建版本」。</p>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+              disabled={changedCount === 0}
+              title={changedCount === 0 ? '与当前版本相比没有更改' : undefined}
+              onClick={save}
+            >
+              {changedCount > 0 ? `保存 ${changedCount} 项变更` : '保存变更'}
+            </button>
+            <button
+              type="button"
+              className="rounded border border-slate-300 px-3 py-2 text-sm hover:border-blue-400"
+              onClick={() => {
+                setDraft(structuredClone(pack.rules));
+                setNotice(null);
+              }}
+            >
+              放弃草稿
+            </button>
+          </>
+        )}
         {notice && (
           <p role="status" className={`text-sm ${notice.ok ? 'text-emerald-700' : 'text-red-700'}`}>
             {notice.text}

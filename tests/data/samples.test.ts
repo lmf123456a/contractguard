@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contractSamples } from '../../src/data/samples/samples';
+import { contractSamples, sampleGroupLabel, sampleGroups } from '../../src/data/samples/samples';
 import { runReview } from '../../src/app/reviewFlow';
 
 function findings(sampleId: string) {
@@ -37,5 +37,18 @@ describe('演示样例的预期结论', () => {
     const a = findings('sample-payment-75');
     const b = findings('sample-payment-45');
     expect(a.findings.map((f) => f.decision)).not.toEqual(b.findings.map((f) => f.decision));
+  });
+});
+
+describe('侧栏样例二级目录分组', () => {
+  it('每条样例都归属已声明的分组', () => {
+    for (const s of contractSamples) expect(sampleGroups).toContain(s.group);
+  });
+
+  it('现有 4 条样例归入企业采购合同，个人采购合同为空组待交付', () => {
+    expect(contractSamples.filter((s) => s.group === 'enterprise_procurement')).toHaveLength(4);
+    expect(contractSamples.filter((s) => s.group === 'personal_procurement')).toHaveLength(0);
+    expect(sampleGroupLabel.enterprise_procurement).toBe('企业采购合同');
+    expect(sampleGroupLabel.personal_procurement).toBe('个人采购合同');
   });
 });

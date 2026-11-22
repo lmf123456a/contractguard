@@ -92,3 +92,14 @@ export function listReviewRecords(storage?: StorageLike): AuditRecord[] {
 export function getReviewRecord(recordId: string, storage?: StorageLike): AuditRecord | null {
   return readAll(resolveStorage(storage)).find((r) => r.recordId === recordId) ?? null;
 }
+
+/** 批量删除本地记录；返回实际删除条数，不存在的 id 不计入。 */
+export function deleteReviewRecords(recordIds: string[], storage?: StorageLike): number {
+  const target = resolveStorage(storage);
+  const ids = new Set(recordIds);
+  const all = readAll(target);
+  const rest = all.filter((r) => !ids.has(r.recordId));
+  const removed = all.length - rest.length;
+  if (removed > 0) writeAll(target, rest);
+  return removed;
+}

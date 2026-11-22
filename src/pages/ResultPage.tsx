@@ -15,10 +15,12 @@ interface Props {
   rulesChanged?: boolean;
   onRerun?: () => void;
   onBack: () => void;
+  /** 保存审计记录成功后通知外壳刷新左侧栏「最近记录」。 */
+  onRecordSaved?: () => void;
 }
 
 /** B-02 审查结果页：桌面双栏 / 手机单栏，左原文右结果，全部由 ReviewResult 驱动。 */
-export function ResultPage({ outcome, reviewedText, rulesChanged = false, onRerun, onBack }: Props) {
+export function ResultPage({ outcome, reviewedText, rulesChanged = false, onRerun, onBack, onRecordSaved }: Props) {
   const { result, rulePack } = outcome;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -49,6 +51,7 @@ export function ResultPage({ outcome, reviewedText, rulesChanged = false, onReru
       // 必须使用本次审查锁定的规则快照，而不是界面编辑中的副本
       saveReviewRecord(result, outcome.rulePack, outcome.events);
       setSaveNotice({ ok: true, text: '已保存到本机浏览器审计历史（不含完整合同原文）。' });
+      onRecordSaved?.();
     } catch (error) {
       setSaveNotice({ ok: false, text: error instanceof Error ? error.message : String(error) });
     }

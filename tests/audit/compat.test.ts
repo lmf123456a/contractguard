@@ -39,10 +39,11 @@ describe('A-10 审查快照锁定与旧历史兼容', () => {
     const outcome = await verifyExportJson(text);
     expect(outcome.ok).toBe(true);
     if (outcome.ok) {
-      expect(outcome.record.result.contractType).toBe('manufacturing_procurement');
-      expect(outcome.record.rulePack.contractType).toBe('manufacturing_procurement');
-      expect(outcome.record.result.partySide).toBe('buyer');
-      expect(outcome.record.events.map((e) => e.stage)).toContain('saved');
+      const record = outcome.records[0];
+      expect(record.result.contractType).toBe('manufacturing_procurement');
+      expect(record.rulePack.contractType).toBe('manufacturing_procurement');
+      expect(record.result.partySide).toBe('buyer');
+      expect(record.events.map((e) => e.stage)).toContain('saved');
     }
   });
 
