@@ -1,5 +1,5 @@
 import type { Finding, ReviewInput, ReviewResult } from '../types/contract';
-import { parseContract } from './parser';
+import { isNumberedClause, parseContract } from './parser';
 import { evaluatePaymentDays, type DraftFinding } from './evaluators/payment';
 import { evaluateRequiredClause } from './evaluators/required';
 
@@ -7,6 +7,9 @@ import { evaluateRequiredClause } from './evaluators/required';
 export function reviewContract(input: ReviewInput): ReviewResult {
   const { rawText, rulePack } = input;
   const clauses = parseContract(rawText);
+  // 规则只依据编号条款判定。`A00` 结构区（合同名称、甲乙双方抬头）仍返回给 A/B 做原文定位，
+  // 但它常出现「本合同缺少验收条款」这类否定措辞，当成关键词证据会产出虚假 pass。
+  const numbered = clauses.filter(isNumberedClause);
   const drafts: DraftFinding[] = [];
 
   if (!rawText.trim()) {
@@ -16,7 +19,7 @@ export function reviewContract(input: ReviewInput): ReviewResult {
       reason: '合同文本为空，无法开展任何检查。',
       suggestion: '请粘贴合同正文或加载虚构样例合同。',
     });
-  } else if (clauses.length === 0) {
+  } else if (numbered.length === 0) {
     drafts.push({
       ruleId: '-',
       decision: 'needs_review',
@@ -26,11 +29,22 @@ export function reviewContract(input: ReviewInput): ReviewResult {
   } else {
     for (const rule of rulePack.rules) {
       if (!rule.enabled) continue;
-      drafts.push(
-        ...(rule.kind === 'payment_days_max'
-          ? evaluatePaymentDays(rule, clauses, rawText)
-          : evaluateRequiredClause(rule, clauses)),
-      );
+      // 按 kind 显式分派，新增规则类型时必须在此登记，不能悄悄落到别的执行器上
+      switch (rule.kind) {
+        case 'payment_days_max':
+          drafts.push(...evaluatePaymentDays(rule, numbered, rawText));
+          break;
+        case 'required_clause':
+          drafts.push(...evaluateRequiredClause(rule, numbered));
+          break;
+        default:
+          drafts.push({
+            ruleId: rule.id,
+            decision: 'needs_review',
+            reason: `规则「${rule.name}」的类型「${String(rule.kind)}」没有对应的执行器，引擎未做任何推断。`,
+            suggestion: '请在规则中心改选已支持的规则类型，该项暂由人工复核。',
+          });
+      }
     }
   }
 

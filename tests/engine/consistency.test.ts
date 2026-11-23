@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { runReview } from '../../src/app/reviewFlow';
+import { loadDefaultRulePack } from '../../src/data/rules/rules';
+import type { RulePack } from '../../src/types/contract';
+
+// 与 A 的共同验收点：ReviewResult 的 rulePackId / ruleVersion / finding.ruleId
+// 必须能在审计事件里逐一对上，历史页才敢按事件回放结论。
+const CONTRACT = `第一条 验收
+甲方在到货后 10 个工作日内完成抽样检验，并出具《到货验收单》。
+
+第二条 交付
+乙方于 2027 年 2 月 1 日前将全部货物交付至甲方车间。
+
+第三条 付款方式
+合同总价的 30% 于合同生效后 7 个工作日内支付；剩余 70% 甲方于验收合格后 75 日内付款。
+
+第四条 违约责任
+违约方按合同总价 5% 支付违约金并赔偿损失。
+
+第五条 质量保证
+质保期 12 个月，质保期内因材料缺陷由乙方免费维修。`;
+
+function counts(rawText: string) {
+  const { result } = runReview({ rawText, partySide: 'buyer' });
+  return {
+    hit: result.findings.filter((f) => f.decision === 'hit').length,
+    needsReview: result.findings.filter((f) => f.decision === 'needs_review').length,
+    pass: result.findings.filter((f) => f.decision === 'pass').length,
+    total: result.findings.length,
+  };
+}
+
+describe('引擎输出与审计事件一致', () => {
+  it('rules_loaded 事件里的规则包 id 与版本等于结果字段', () => {
+    const { result, events, rulePack } = runReview({ rawText: CONTRACT, partySide: 'buyer' });
+    const loaded = events.find((e) => e.stage === 'rules_loaded');
+    expect(loaded?.meta?.rulePackId).toBe(result.rulePackId);
+    expect(loaded?.meta?.ruleVersion).toBe(result.ruleVersion);
+    expect(result.ruleVersion).toBe(rulePack.version);
+    expect(loaded?.meta?.enabledRules).toBe(rulePack.rules.filter((r) => r.enabled).length);
+  });
+
+  it('每条启用规则都有产出，且结果里没有未知 ruleId', () => {
+    const { result, rulePack } = runReview({ rawText: CONTRACT, partySide: 'buyer' });
+    const enabled = new Set(rulePack.rules.filter((r) => r.enabled).map((r) => r.id));
+    expect(new Set(result.findings.map((f) => f.ruleId))).toEqual(enabled);
+    // 付款规则可以按节点产出多条，因此这里只核对 ruleId 归属，不核对条数
+    for (const f of result.findings) expect(enabled.has(f.ruleId)).toBe(true);
+  });
+
+  it('停用规则后事件计数与结果同步减少', () => {
+    const pack = loadDefaultRulePack();
+    pack.rules = pack.rules.map((r) => (r.id === 'R-BRE-004' ? { ...r, enabled: false } : r));
+    const { result, events, rulePack } = runReview({ rawText: CONTRACT, partySide: 'buyer', rulePack: pack });
+    expect(result.findings.map((f) => f.ruleId)).not.toContain('R-BRE-004');
+    expect(events.find((e) => e.stage === 'rules_loaded')?.meta?.enabledRules).toBe(4);
+    expect(rulePack.rules.filter((r) => r.enabled).length).toBe(4);
+  });
+
+  it('report 事件的 hits 与 needsReview 等于实际分布', () => {
+    const { result, events } = runReview({ rawText: CONTRACT, partySide: 'buyer' });
+    const report = events.find((e) => e.stage === 'report');
+    const { hit, needsReview, pass, total } = counts(CONTRACT);
+    expect(report?.meta?.hits).toBe(hit);
+    expect(report?.meta?.needsReview).toBe(needsReview);
+    expect(total).toBe(result.findings.length);
+    // 已知缺口：事件里没有 pass 计数，历史页无法用 hits + needsReview 还原全部结论。
+    // 下面两行等到 A 决定是否补 meta.passes 后一并删除或改写。
+    expect(report?.meta?.passes).toBeUndefined();
+    expect(hit + needsReview).toBeLessThan(total);
+    expect(pass).toBeGreaterThan(0);
+  });
+
+  it('parse 事件的条款数与结果条款表同源', () => {
+    const { result, events } = runReview({ rawText: CONTRACT, partySide: 'buyer' });
+    const parse = events.find((e) => e.stage === 'parse');
+    expect(parse?.meta?.clauses).toBe(result.clauses.length);
+    expect(result.clauses.length).toBeGreaterThan(0);
+  });
+
+  it('所有事件共享同一个 reviewId，可按 reviewId 回放', () => {
+    const { result, events } = runReview({ rawText: CONTRACT, partySide: 'buyer' });
+    expect(new Set(events.map((e) => e.reviewId))).toEqual(new Set([result.reviewId]));
+    expect(events.every((e) => e.reviewId === result.reviewId)).toBe(true);
+  });
+
+  it('规则包版本变化会同时写入结果与事件', () => {
+    const bumped: RulePack = { ...loadDefaultRulePack(), version: 7 };
+    const { result, events } = runReview({ rawText: CONTRACT, partySide: 'buyer', rulePack: bumped });
+    expect(result.ruleVersion).toBe(7);
+    expect(events.find((e) => e.stage === 'rules_loaded')?.meta?.ruleVersion).toBe(7);
+  });
+
+  it('经过完整链路后每条引用仍能回查到原文', () => {
+    const { result } = runReview({ rawText: CONTRACT, partySide: 'buyer' });
+    for (const f of result.findings) {
+      if (f.start === undefined || f.end === undefined) continue;
+      expect(f.quote).toBe(CONTRACT.slice(f.start, f.end));
+    }
+  });
+});
