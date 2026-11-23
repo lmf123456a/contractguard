@@ -1,20 +1,59 @@
 import type { ContractType, PartySide, RulePack } from '../../types/contract';
 import { contractTypeLabel, partySideLabel } from '../samples/samples';
 import defaultPackJson from './default-pack.json';
+import employmentPackJson from './employment-pack.json';
 
 const CONTRACT_TYPES = ['manufacturing_procurement', 'employment'] as const;
 const PARTY_SIDES = ['buyer', 'supplier', 'employee'] as const;
-const RULE_KINDS = ['payment_days_max', 'required_clause'] as const;
-const TARGETS = ['payment', 'acceptance', 'delivery', 'breach', 'warranty'] as const;
+const RULE_KINDS = ['payment_days_max', 'required_clause', 'probation_months_max', 'employee_penalty_flag'] as const;
+const TARGETS = [
+  'payment',
+  'acceptance',
+  'delivery',
+  'breach',
+  'warranty',
+  'job_duties_location',
+  'contract_term',
+  'wage_remuneration',
+  'working_hours_leave',
+  'social_insurance',
+  'probation',
+  'penalty',
+] as const;
 const SEVERITIES = ['high', 'medium', 'low'] as const;
 
-// 比赛版实际开放的审查模式。劳动合同模式须等 C 的规则包完成并测试通过后，由集成 PR 在此开启。
+// 比赛版实际开放的审查模式。劳动合同模式须等 C 的规则包测试通过、由 A 的集成 PR 在此开启。
 const OPEN_MODES: ReadonlyArray<{ contractType: ContractType; partySide: PartySide }> = [
   { contractType: 'manufacturing_procurement', partySide: 'buyer' },
 ];
 
+// 每个场景只允许使用自己的检查项：把采购规则复制进劳动规则包（或反向）在运行时即被拒绝，不依赖界面自觉。
+// `required_clause` 两种场景通用，具体查什么由 target 决定；其余 kind 为场景专属。
+const TARGETS_BY_TYPE: Record<ContractType, ReadonlyArray<string>> = {
+  manufacturing_procurement: ['payment', 'acceptance', 'delivery', 'breach', 'warranty'],
+  employment: [
+    'job_duties_location',
+    'contract_term',
+    'wage_remuneration',
+    'working_hours_leave',
+    'social_insurance',
+    'probation',
+    'penalty',
+  ],
+};
+const SHARED_KINDS = ['required_clause'] as const;
+const KINDS_BY_TYPE: Record<ContractType, ReadonlyArray<string>> = {
+  manufacturing_procurement: ['payment_days_max'],
+  employment: ['probation_months_max', 'employee_penalty_flag'],
+};
+
 export function loadDefaultRulePack(): RulePack {
   return validateRulePack(structuredClone(defaultPackJson));
+}
+
+/** 劳动者视角的劳动合同规则包；模式开关仍在 `OPEN_MODES`，由 A 的集成 PR 决定何时对用户开放。 */
+export function loadEmploymentRulePack(): RulePack {
+  return validateRulePack(structuredClone(employmentPackJson));
 }
 
 export function isValidModePair(contractType: ContractType, partySide: PartySide): boolean {
@@ -76,8 +115,27 @@ export function validateRulePack(input: unknown): RulePack {
     if (!RULE_KINDS.includes(rule.kind)) throw new Error(`规则 ${rule.id} 的 kind 不受支持。`);
     if (!TARGETS.includes(rule.target)) throw new Error(`规则 ${rule.id} 的 target 不受支持。`);
     if (!SEVERITIES.includes(rule.severity)) throw new Error(`规则 ${rule.id} 的 severity 不受支持。`);
+    // 场景一致性：规则条目必须属于规则包声明的那个审查场景，防止两个场景的规则互相复制
+    if (!TARGETS_BY_TYPE[pack.contractType].includes(rule.target)) {
+      throw new Error(
+        `规则 ${rule.id} 的检查项「${rule.target}」不适用于「${contractTypeLabel[pack.contractType]}」，` +
+          '请把规则包改回对应场景，不要复制其他场景的规则条目。',
+      );
+    }
+    const allowedKinds = KINDS_BY_TYPE[pack.contractType];
+    if (!SHARED_KINDS.includes(rule.kind as (typeof SHARED_KINDS)[number]) && !allowedKinds.includes(rule.kind)) {
+      throw new Error(
+        `规则 ${rule.id} 的类型「${rule.kind}」不属于「${contractTypeLabel[pack.contractType]}」可用的规则类型。`,
+      );
+    }
     if (rule.kind === 'payment_days_max' && !(Number.isInteger(rule.thresholdDays) && (rule.thresholdDays ?? 0) > 0)) {
       throw new Error(`规则 ${rule.id} 需要正整数 thresholdDays。`);
+    }
+    if (
+      rule.kind === 'probation_months_max' &&
+      !(Number.isInteger(rule.thresholdMonths) && (rule.thresholdMonths ?? 0) > 0)
+    ) {
+      throw new Error(`规则 ${rule.id} 需要正整数 thresholdMonths（试用期按月数配置，不与天换算）。`);
     }
   }
   return pack;

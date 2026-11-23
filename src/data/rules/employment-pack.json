@@ -1,0 +1,79 @@
+{
+  "id": "pack-employment-v1",
+  "version": 1,
+  "contractType": "employment",
+  "partySide": "employee",
+  "rules": [
+    {
+      "id": "R-EMP-001",
+      "name": "应明确岗位与工作内容",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "job_duties_location",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "企业内部用工基线：劳动合同应写明从事的岗位、工作内容与工作地点，避免日后以「岗位另行安排」单方调整。未识别到时仅提示人工复核。"
+    },
+    {
+      "id": "R-EMP-002",
+      "name": "应明确合同期限",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "contract_term",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "企业内部用工基线：合同应写明期限类型与起止日期，或以完成一定工作任务为期限。未识别到时仅提示人工复核。"
+    },
+    {
+      "id": "R-EMP-003",
+      "name": "应明确劳动报酬",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "wage_remuneration",
+      "severity": "high",
+      "basisType": "internal_policy",
+      "description": "企业内部用工基线：应写明工资数额、支付日与构成，口头或「按公司制度执行」不视为已约定。未识别到时仅提示人工复核。"
+    },
+    {
+      "id": "R-EMP-004",
+      "name": "应明确工时与休息休假",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "working_hours_leave",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "企业内部用工基线：应写明工时制度、休息休假与加班安排。未识别到时仅提示人工复核。"
+    },
+    {
+      "id": "R-EMP-005",
+      "name": "应明确社会保险",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "social_insurance",
+      "severity": "high",
+      "basisType": "internal_policy",
+      "description": "企业内部用工基线：应写明参保险种、办理时点与费用承担方式。未识别到时仅提示人工复核。"
+    },
+    {
+      "id": "R-EMP-006",
+      "name": "试用期不超过 6 个月",
+      "enabled": true,
+      "kind": "probation_months_max",
+      "target": "probation",
+      "thresholdMonths": 6,
+      "severity": "high",
+      "basisType": "internal_policy",
+      "description": "企业内部用工基线：试用期按月约定时不超过阈值月数。天与月不做换算，含糊写法一律转人工复核。非普遍适用的法律规定。"
+    },
+    {
+      "id": "R-EMP-007",
+      "name": "对劳动者约定违约金需人工确认",
+      "enabled": true,
+      "kind": "employee_penalty_flag",
+      "target": "penalty",
+      "severity": "high",
+      "basisType": "internal_policy",
+      "description": "企业内部用工基线：除培训服务期与竞业限制两类约定外，合同里出现由劳动者承担的违约金数额都要人工确认其适用情形与数额是否匹配。"
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import type { Finding, ReviewInput, ReviewResult } from '../types/contract';
 import { isNumberedClause, parseContract } from './parser';
 import { evaluatePaymentDays, type DraftFinding } from './evaluators/payment';
 import { evaluateRequiredClause } from './evaluators/required';
+import { evaluateEmployeePenalty, evaluateProbationMonths } from './evaluators/employment';
 
 /** 纯函数：只返回数据，不接触任何页面 DOM。 */
 export function reviewContract(input: ReviewInput): ReviewResult {
@@ -36,6 +37,12 @@ export function reviewContract(input: ReviewInput): ReviewResult {
           break;
         case 'required_clause':
           drafts.push(...evaluateRequiredClause(rule, numbered));
+          break;
+        case 'probation_months_max':
+          drafts.push(...evaluateProbationMonths(rule, numbered, rawText));
+          break;
+        case 'employee_penalty_flag':
+          drafts.push(...evaluateEmployeePenalty(rule, numbered, rawText));
           break;
         default:
           drafts.push({
