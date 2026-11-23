@@ -25,7 +25,7 @@ export const MODES: ModeInfo[] = [
     partySide: 'employee',
     title: '个人劳动合同',
     audience: '个人劳动者（劳动者立场）',
-    capability: '试用期、违约金、必备条款等风险初筛（规则建设中，暂未开放）',
+    capability: '试用期、违约金、必备条款等 7 项模拟企业内部规则初筛',
     plannedChecks: ['试用期期限与工资折扣检查', '违约金与培训服务期条款检查', '劳动合同必备条款完整性检查'],
   },
 ];

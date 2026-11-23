@@ -27,13 +27,22 @@ describe('审查模式路由（A-09）', () => {
     expect(result.contractType).toBe('manufacturing_procurement');
   });
 
-  it('A-T03 劳动合同 + employee 在规则包未就绪时明确拒绝，不套用采购规则', () => {
-    expect(() => runReview({ rawText: CONTRACT, contractType: 'employment', partySide: 'employee' })).toThrow(
-      /劳动合同审查模式暂未开放/,
-    );
+  it('A-T03 劳动合同 + employee 已由集成 PR 开放，缺省规则包绝不回落采购规则', () => {
+    const { result, rulePack } = runReview({ rawText: CONTRACT, contractType: 'employment', partySide: 'employee' });
+    expect(result.contractType).toBe('employment');
+    expect(rulePack.contractType).toBe('employment');
+    expect(result.findings.every((f) => f.ruleId !== 'R-PAY-001')).toBe(true);
+  });
+
+  it('劳动合同输入显式塞采购规则包时拒绝', () => {
     expect(() =>
-      runReview({ rawText: CONTRACT, contractType: 'employment', partySide: 'employee', rulePack: employmentPack() }),
-    ).toThrow(/劳动合同审查模式暂未开放/);
+      runReview({
+        rawText: CONTRACT,
+        contractType: 'employment',
+        partySide: 'employee',
+        rulePack: loadDefaultRulePack(),
+      }),
+    ).toThrow(/合同类型不匹配/);
   });
 
   it('A-T04 场景与立场不匹配的组合一律拒绝', () => {

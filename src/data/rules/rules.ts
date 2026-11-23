@@ -22,9 +22,10 @@ const TARGETS = [
 ] as const;
 const SEVERITIES = ['high', 'medium', 'low'] as const;
 
-// 比赛版实际开放的审查模式。劳动合同模式须等 C 的规则包测试通过、由 A 的集成 PR 在此开启。
+// 比赛版实际开放的审查模式。2026-11-23 集成 PR：C 的劳动者视角规则包（C-05/C-06）测试通过后开启劳动合同模式。
 const OPEN_MODES: ReadonlyArray<{ contractType: ContractType; partySide: PartySide }> = [
   { contractType: 'manufacturing_procurement', partySide: 'buyer' },
+  { contractType: 'employment', partySide: 'employee' },
 ];
 
 // 每个场景只允许使用自己的检查项：把采购规则复制进劳动规则包（或反向）在运行时即被拒绝，不依赖界面自觉。
@@ -64,7 +65,7 @@ export function isValidModePair(contractType: ContractType, partySide: PartySide
 /** 在执行引擎前做模式路由校验；不开放或不匹配的组合一律拒绝，绝不落到采购规则。 */
 export function assertReviewModeSupported(contractType: ContractType, partySide: PartySide): void {
   if (!CONTRACT_TYPES.includes(contractType)) {
-    throw new Error(`不支持的合同类型「${String(contractType)}」：当前仅支持制造业采购合同，劳动合同模式暂未开放。`);
+    throw new Error(`不支持的合同类型「${String(contractType)}」：仅支持制造业采购合同与劳动合同。`);
   }
   if (!PARTY_SIDES.includes(partySide)) {
     throw new Error(`不支持的审查立场「${String(partySide)}」。`);

@@ -113,10 +113,11 @@ describe('劳动合同规则包', () => {
     expect(() => validateRulePack({ ...emp, rules: [broken] })).toThrow(/thresholdMonths/);
   });
 
-  it('规则包就绪但模式仍未开放：runReview 依然拒绝，引擎不被界面绕过', () => {
-    expect(() =>
-      runReview({ rawText: COMPLETE, contractType: 'employment', partySide: 'employee', rulePack: loadEmploymentRulePack() }),
-    ).toThrow(/劳动合同审查模式暂未开放/);
+  it('集成 PR 已开放模式：runReview 不传规则包即使用劳动合同默认包', () => {
+    const { result, rulePack } = runReview({ rawText: COMPLETE, contractType: 'employment', partySide: 'employee' });
+    expect(rulePack.id).toBe('pack-employment-v1');
+    expect(result.contractType).toBe('employment');
+    expect(result.findings.length).toBeGreaterThan(0);
   });
 });
 

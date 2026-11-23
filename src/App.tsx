@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ContractType, RulePack } from './types/contract';
 import { runReview, type RunReviewOutcome } from './app/reviewFlow';
-import { loadDefaultRulePack } from './data/rules/rules';
+import { loadDefaultRulePack, loadEmploymentRulePack } from './data/rules/rules';
 import { contractSamples, contractTypeLabel, sampleGroupLabel, sampleGroups, type SampleGroup } from './data/samples/samples';
 import { listReviewRecords, isLegacyRecord } from './audit/history';
 import { sortBySavedAtDesc } from './components/auditView';
@@ -62,10 +62,16 @@ export default function App() {
     employment: '',
   });
   const rawText = drafts[mode];
-  // 采购模式的规则编辑副本（内存态）；劳动模式规则包未交付，不得共用此副本
-  const [procurementPack, setProcurementPack] = useState<RulePack>(() => loadDefaultRulePack());
-  // 采购规则包版本历史（含初始 v1）：会话内存态，供规则中心回看与另存新版本
-  const [packHistory, setPackHistory] = useState<RulePack[]>(() => [loadDefaultRulePack()]);
+  // 通道各自的规则编辑副本（内存态）：采购与劳动分仓保存，劳动绝不共用采购副本
+  const [packs, setPacks] = useState<Record<ContractType, RulePack>>(() => ({
+    manufacturing_procurement: loadDefaultRulePack(),
+    employment: loadEmploymentRulePack(),
+  }));
+  // 通道各自的规则包版本历史（含初始 v1）：会话内存态，供规则中心回看与另存新版本
+  const [packHistory, setPackHistory] = useState<Record<ContractType, RulePack[]>>(() => ({
+    manufacturing_procurement: [loadDefaultRulePack()],
+    employment: [loadEmploymentRulePack()],
+  }));
   const [outcome, setOutcome] = useState<RunReviewOutcome | null>(null);
   // 审查时的文本快照：结果页偏移相对它计算，工作台后续编辑不破坏定位
   const [reviewedText, setReviewedText] = useState('');
@@ -96,16 +102,16 @@ export default function App() {
     setView('audit');
   }
 
-  function saveProcurementPack(next: RulePack) {
-    setProcurementPack(next);
-    setPackHistory((h) => [...h.filter((p) => p.version !== next.version), next]);
+  function savePack(key: ContractType, next: RulePack) {
+    setPacks((p) => ({ ...p, [key]: next }));
+    setPackHistory((h) => ({ ...h, [key]: [...h[key].filter((p) => p.version !== next.version), next] }));
   }
 
   // 规则在审查之后被保存过新版本：提示重新审查，不自动改动已完成的结果
   const rulesChangedSinceReview =
     outcome !== null &&
-    outcome.rulePack.id === procurementPack.id &&
-    outcome.rulePack.version !== procurementPack.version;
+    outcome.rulePack.id === packs[mode].id &&
+    outcome.rulePack.version !== packs[mode].version;
 
   function setRawText(text: string) {
     setDrafts((d) => ({ ...d, [mode]: text }));
@@ -140,7 +146,7 @@ export default function App() {
         rawText: text,
         contractType: mode,
         partySide: info.partySide,
-        rulePack: mode === 'manufacturing_procurement' ? procurementPack : undefined,
+        rulePack: packs[mode],
       });
       setOutcome(next);
       setReviewedText(text);
@@ -156,9 +162,9 @@ export default function App() {
     view === 'rules' ? (
       <RuleCenterPage
         mode={mode}
-        pack={mode === 'manufacturing_procurement' ? procurementPack : null}
-        history={mode === 'manufacturing_procurement' ? packHistory : []}
-        onSaved={saveProcurementPack}
+        pack={packs[mode]}
+        history={packHistory[mode]}
+        onSaved={(next) => savePack(mode, next)}
       />
     ) : view === 'audit' ? (
       <AuditHistoryPage onRecordsChanged={refreshRecentRecords} focusRecordId={auditFocusId} />
@@ -168,7 +174,7 @@ export default function App() {
         onModeChange={switchMode}
         rawText={rawText}
         onRawTextChange={setRawText}
-        rulePack={mode === 'manufacturing_procurement' ? procurementPack : null}
+        rulePack={packs[mode]}
         onStartReview={() => startReview()}
         reviewError={reviewError}
         onOpenRules={() => setView('rules')}

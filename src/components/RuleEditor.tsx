@@ -13,6 +13,8 @@ interface Props {
 const KIND_LABEL: Record<Rule['kind'], string> = {
   payment_days_max: '付款期限上限（自然日）',
   required_clause: '必备条款核查',
+  probation_months_max: '试用期上限（月）',
+  employee_penalty_flag: '劳动者违约金核查',
 };
 
 /** 规则编辑器：只改阈值与启停；场景与立场只读，保存必须过 validateRulePack。 */
@@ -107,6 +109,21 @@ export function RuleEditor({ pack, onSaved, readOnly = false }: Props) {
                   onChange={(e) => patchRule(rule.id, { thresholdDays: Number(e.target.value) })}
                 />
                 天（模拟企业内部规则，非法律规定）
+              </label>
+            )}
+            {rule.kind === 'probation_months_max' && (
+              <label className="mt-2 flex items-center gap-2 text-sm">
+                内部上限
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  disabled={readOnly}
+                  className="w-20 rounded border border-slate-300 px-2 py-1"
+                  value={rule.thresholdMonths ?? ''}
+                  onChange={(e) => patchRule(rule.id, { thresholdMonths: Number(e.target.value) })}
+                />
+                个月（模拟企业内部规则，非法律规定）
               </label>
             )}
           </li>

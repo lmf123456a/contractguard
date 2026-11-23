@@ -1,7 +1,7 @@
 import type { AuditEvent, ContractType, PartySide, ReviewInput, ReviewResult, RulePack } from '../types/contract';
 import { reviewContract } from '../engine/reviewer';
 import { parseContract } from '../engine/parser';
-import { assertReviewModeSupported, loadDefaultRulePack, validateRulePack } from '../data/rules/rules';
+import { assertReviewModeSupported, loadDefaultRulePack, loadEmploymentRulePack, validateRulePack } from '../data/rules/rules';
 import { assignReviewId, newEvent } from '../audit/events';
 import { contractTypeLabel, partySideLabel } from '../data/samples/samples';
 
@@ -47,7 +47,10 @@ export function runReview(options: RunReviewOptions): RunReviewOutcome {
   let rulePack: RulePack;
   try {
     assertReviewModeSupported(contractType, partySide);
-    rulePack = validateRulePack(options.rulePack ?? loadDefaultRulePack());
+    // 缺省规则包按合同类型选择：劳动合同绝不回落到采购规则
+    rulePack = validateRulePack(
+      options.rulePack ?? (contractType === 'employment' ? loadEmploymentRulePack() : loadDefaultRulePack()),
+    );
     if (rulePack.contractType !== contractType) {
       throw new Error(
         `合同类型不匹配：本次审查选择「${contractTypeLabel[contractType]}」，` +
