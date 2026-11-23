@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import * as engine from '../../src/engine';
+import { parseContract } from '../../src/engine/parser';
 import { reviewContract } from '../../src/engine/reviewer';
 import { loadDefaultRulePack } from '../../src/data/rules/rules';
 import { contractSamples } from '../../src/data/samples/samples';
-import type { ReviewResult, Rule } from '../../src/types/contract';
+import type { ReviewInput, ReviewResult, Rule } from '../../src/types/contract';
 
 const INCOMPLETE = `第一条 合作内容
 甲方委托乙方加工夹具 40 套。
@@ -138,5 +140,26 @@ describe('规则类型分派', () => {
     expect(result.findings[0].reason).toContain('renewal_days_max');
     expect(result.findings[0].start).toBeUndefined();
     expect(result.findings[0].quote).toBeUndefined();
+  });
+});
+
+// C 的技术文档把 engine/index.ts 定为引擎公共出口：A/B 应从这一处取能力，而不是各摸各的文件路径。
+describe('引擎公共出口', () => {
+  const TEXT = `第一条 交付
+乙方于 2027 年 2 月 1 日前交货至甲方车间。`;
+
+  it('index.ts 只暴露 parseContract 与 reviewContract', () => {
+    expect(Object.keys(engine).sort()).toEqual(['parseContract', 'reviewContract']);
+  });
+
+  it('出口与模块内直接引用得到同一结果', () => {
+    expect(engine.parseContract(TEXT)).toEqual(parseContract(TEXT));
+    const input: ReviewInput = {
+      rawText: TEXT,
+      contractType: 'manufacturing_procurement',
+      partySide: 'buyer',
+      rulePack: loadDefaultRulePack(),
+    };
+    expect(engine.reviewContract(input).findings).toEqual(reviewContract(input).findings);
   });
 });
