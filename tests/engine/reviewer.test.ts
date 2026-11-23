@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { reviewContract } from '../../src/engine/reviewer';
 import { loadDefaultRulePack } from '../../src/data/rules/rules';
 import { contractSamples } from '../../src/data/samples/samples';
-import type { ReviewResult } from '../../src/types/contract';
+import type { ReviewResult, Rule } from '../../src/types/contract';
 
 const INCOMPLETE = `第一条 合作内容
 甲方委托乙方加工夹具 40 套。
@@ -113,5 +113,30 @@ describe('结构区 A00 不参与规则判定', () => {
     const result = review(sample.text);
     expect(result.clauses.some((c) => c.id === 'A00')).toBe(true);
     expect(result.findings.filter((f) => f.clauseId === 'A00')).toEqual([]);
+  });
+});
+
+// 规则类型分派必须由 switch 显式登记：新增 kind 时不能悄悄落到别的执行器上产生假结论。
+describe('规则类型分派', () => {
+  it('未知 kind 只给需人工复核，不抛错也不借用其他执行器', () => {
+    const pack = loadDefaultRulePack();
+    const unknown: Rule = {
+      ...pack.rules[0],
+      id: 'R-NEW-999',
+      name: '自动续约上限',
+      kind: 'renewal_days_max' as unknown as Rule['kind'],
+    };
+    const result = reviewContract({
+      rawText: COMPLETE,
+      contractType: 'manufacturing_procurement',
+      partySide: 'buyer',
+      rulePack: { ...pack, rules: [unknown] },
+    });
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0].decision).toBe('needs_review');
+    expect(result.findings[0].reason).toContain('没有对应的执行器');
+    expect(result.findings[0].reason).toContain('renewal_days_max');
+    expect(result.findings[0].start).toBeUndefined();
+    expect(result.findings[0].quote).toBeUndefined();
   });
 });

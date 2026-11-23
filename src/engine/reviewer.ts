@@ -29,11 +29,22 @@ export function reviewContract(input: ReviewInput): ReviewResult {
   } else {
     for (const rule of rulePack.rules) {
       if (!rule.enabled) continue;
-      drafts.push(
-        ...(rule.kind === 'payment_days_max'
-          ? evaluatePaymentDays(rule, numbered, rawText)
-          : evaluateRequiredClause(rule, numbered)),
-      );
+      // 按 kind 显式分派，新增规则类型时必须在此登记，不能悄悄落到别的执行器上
+      switch (rule.kind) {
+        case 'payment_days_max':
+          drafts.push(...evaluatePaymentDays(rule, numbered, rawText));
+          break;
+        case 'required_clause':
+          drafts.push(...evaluateRequiredClause(rule, numbered));
+          break;
+        default:
+          drafts.push({
+            ruleId: rule.id,
+            decision: 'needs_review',
+            reason: `规则「${rule.name}」的类型「${String(rule.kind)}」没有对应的执行器，引擎未做任何推断。`,
+            suggestion: '请在规则中心改选已支持的规则类型，该项暂由人工复核。',
+          });
+      }
     }
   }
 
