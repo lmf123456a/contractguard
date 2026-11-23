@@ -8,6 +8,14 @@ const TARGET_HINTS: Record<Rule['target'], RegExp> = {
   delivery: /交付|交货|供货期限|发货/,
   breach: /违约|赔偿责任|逾期责任/,
   warranty: /质保|质量保证|保修|三包/,
+  job_duties_location: /岗位|工作内容|职务|工种|工作地点/,
+  contract_term:
+    /(?:合同|协议|聘用|劳动)期限|固定期限|无固定期限|以完成一定工作任务|有效期|起止|自\s*[0-9０-９]{4}\s*年/,
+  wage_remuneration: /工资|劳动报酬|薪酬|薪资|月薪|薪金/,
+  working_hours_leave: /工作时间|工时|休息休假|休假|加班/,
+  social_insurance: /社会保险|社保|五险|公积金|医保|工伤/,
+  probation: /试用期/,
+  penalty: /违约|赔偿|责任|解除/,
 };
 
 const TARGET_LABEL: Record<Rule['target'], string> = {
@@ -16,6 +24,13 @@ const TARGET_LABEL: Record<Rule['target'], string> = {
   delivery: '交付',
   breach: '违约责任',
   warranty: '质量保修',
+  job_duties_location: '岗位与工作内容',
+  contract_term: '合同期限',
+  wage_remuneration: '劳动报酬',
+  working_hours_leave: '工时与休息休假',
+  social_insurance: '社会保险',
+  probation: '试用期',
+  penalty: '违约责任',
 };
 
 interface Cue {
@@ -24,9 +39,11 @@ interface Cue {
 }
 
 /**
- * 实质线索：验收／交付／违约／质保四项检查允许判 `pass` 的全部依据。
- * 线索集刻意保持小而可枚举（全部写进下方支持范围清单），对不上的一律 `needs_review`，
+ * 实质线索：验收／交付／违约／质保等检查项允许判 `pass` 的全部依据，采购与劳动两个场景共用同一分级。
+ * 线索集刻意保持小而可枚举（全部写进下方清单），对不上的一律 `needs_review`，
  * 避免出现「正文只写了『双方另行协商验收』也算合格」这类虚假通过。
+ * 劳动场景的线索特意避开各自的主题关键词本身（如「工作内容」「加班」「试用期」），
+ * 否则只有一行标题的条款会因为标题重复命中而虚假通过。
  */
 const SUBSTANCE_CUES: Record<Rule['target'], ReadonlyArray<Cue>> = {
   payment: [
@@ -53,6 +70,41 @@ const SUBSTANCE_CUES: Record<Rule['target'], ReadonlyArray<Cue>> = {
     { label: '质保期限', re: /[0-9０-９]+\s*(?:个月|年|[日天])/ },
     { label: '保修责任', re: /保修|免费维修|更换|修复|维护/ },
     { label: '缺陷范围', re: /缺陷|故障|三包|质量问题/ },
+  ],
+  job_duties_location: [
+    { label: '具体职责', re: /担任|从事|负责|派驻/ },
+    { label: '工作地点', re: /地址|办公室|项目现场|门店|车间|所在城市|所在地/ },
+    { label: '部门归属', re: /部门|团队|项目组|条线|编制/ },
+  ],
+  contract_term: [
+    { label: '起止年月', re: /[0-9０-９]{4}\s*年[0-9０-９]{1,2}\s*月/ },
+    { label: '期限类型', re: /固定期限|无固定期限|以完成一定工作任务/ },
+    { label: '约定年限', re: /期限\s*(?:为|是)?\s*(?:[0-9０-９]+|[一二两三四五六七八九十]+)\s*年/ },
+  ],
+  wage_remuneration: [
+    { label: '工资数额', re: /[0-9０-９][,.0-9０-９]*\s*(?:元|万元)/ },
+    { label: '支付日期', re: /每\s*月\s*[0-9０-９]+\s*(?:日|号)|支付日期|发放日期|发薪/ },
+    { label: '工资构成', re: /基本工资|岗位工资|绩效|奖金|津贴|补贴|提成/ },
+  ],
+  working_hours_leave: [
+    { label: '工时制度', re: /标准工时|不定时工时|综合计算工时|每天\s*[0-9０-９]+\s*小时|每周\s*[0-9０-９]+\s*(?:天|小时)/ },
+    { label: '休假安排', re: /年假|事假|病假|产假|婚假|丧假|法定节假日|每周休|双休/ },
+    { label: '加班补偿', re: /加班费|调休|轮班|夜班|审批/ },
+  ],
+  social_insurance: [
+    { label: '参保险种', re: /养老|医疗|失业|工伤|生育|住房公积金/ },
+    { label: '办理时点', re: /自用工之日起|入职|开户|申报|[0-9０-９]+\s*日内/ },
+    { label: '费用承担', re: /代扣代缴|单位承担|个人承担|依法缴纳|按比例/ },
+  ],
+  probation: [
+    { label: '约定月数', re: /[0-9０-９]+\s*(?:个\s*)?月|[一二两三四五六七八九十半]\s*(?:个\s*)?月/ },
+    { label: '试用起止', re: /自\s*[0-9０-９]{4}\s*年|至\s*[0-9０-９]{4}\s*年/ },
+    { label: '录用条件', re: /录用条件|考核|转正|岗位匹配/ },
+  ],
+  penalty: [
+    { label: '责任承担', re: /承担|支付|退还|赔偿|解除/ },
+    { label: '违约金或数额', re: /违约金|赔偿金|[0-9０-９]+\s*(?:%|％|‰|元)/ },
+    { label: '按日计罚', re: /每逾期|每日|按日/ },
   ],
 };
 

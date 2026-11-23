@@ -19,13 +19,30 @@ export interface Clause {
   end: number; // 在 rawText 中的 UTF-16 终点（不包含）
 }
 
+// 类型扩展提案见 docs/types-proposal-employment-rule-kinds.md，纯增量：采购线 5 个 target 与 2 个 kind 原样保留
+export type RuleKind = 'payment_days_max' | 'required_clause' | 'probation_months_max' | 'employee_penalty_flag';
+export type RuleTarget =
+  | 'payment'
+  | 'acceptance'
+  | 'delivery'
+  | 'breach'
+  | 'warranty'
+  | 'job_duties_location'
+  | 'contract_term'
+  | 'wage_remuneration'
+  | 'working_hours_leave'
+  | 'social_insurance'
+  | 'probation'
+  | 'penalty';
+
 export interface Rule {
   id: string;
   name: string;
   enabled: boolean;
-  kind: 'payment_days_max' | 'required_clause';
-  target: 'payment' | 'acceptance' | 'delivery' | 'breach' | 'warranty';
-  thresholdDays?: number; // 仅付款期限规则使用
+  kind: RuleKind;
+  target: RuleTarget;
+  thresholdDays?: number; // 仅 payment_days_max 规则使用
+  thresholdMonths?: number; // 仅 probation_months_max 规则使用，与天不换算
   severity: Severity;
   basisType: 'internal_policy';
   description: string;
