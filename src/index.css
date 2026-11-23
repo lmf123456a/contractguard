@@ -1,18 +1,279 @@
 @import 'tailwindcss';
 
+/* ============================================================
+   ContractGuard · 蓝云(Cloud Blue)主题 V0.3
+   对齐百度云智能文档分析平台观感:浅蓝灰底 + 白色顶栏/侧栏 +
+   蓝色激活态 + 蓝紫渐变主按钮。零新增依赖,全部 @theme 令牌重映射。
+   风险语义色(红=命中 橙=复核 绿=通过)只用于风险/状态,不挪作装饰。
+   ============================================================ */
+
+@theme {
+  /* 冷灰阶:替代 slate,云平台的干净中性色 */
+  --color-slate-50: #f7f8fa;
+  --color-slate-100: #f2f3f5;
+  --color-slate-200: #e5e6eb;
+  --color-slate-300: #c9cdd4;
+  --color-slate-400: #86909c;
+  --color-slate-500: #4e5969;
+  --color-slate-600: #4e5969;
+  --color-slate-700: #1d2129;
+  --color-slate-800: #1d2129;
+  --color-slate-900: #12131a;
+
+  /* 云蓝阶:替代 blue,主色与激活态 */
+  --color-blue-50: #eef3ff;
+  --color-blue-100: #dce6ff;
+  --color-blue-200: #b9cdff;
+  --color-blue-300: #8fb0ff;
+  --color-blue-400: #6390ff;
+  --color-blue-500: #3d7fff;
+  --color-blue-600: #2b6bf3;
+  --color-blue-700: #1d5bd8;
+  --color-blue-800: #1648ac;
+  --color-blue-900: #123a8a;
+
+  /* 风险语义色:命中=红 复核=橙 通过=绿(仅风险/系统状态可用) */
+  --color-red-50: #ffece8;
+  --color-red-100: #fdcdc5;
+  --color-red-200: #fbb5a8;
+  --color-red-400: #f76a60;
+  --color-red-600: #f53f3f;
+  --color-red-700: #cb272d;
+  --color-amber-50: #fff7e8;
+  --color-amber-100: #ffe4ba;
+  --color-amber-200: #ffcf8b;
+  --color-amber-300: #ffb65c;
+  --color-amber-400: #ff9a2e;
+  --color-amber-500: #ff7d00;
+  --color-amber-600: #d25f00;
+  --color-amber-700: #a84b00;
+  --color-amber-800: #7e3800;
+  --color-emerald-50: #e8ffea;
+  --color-emerald-100: #aff0b5;
+  --color-emerald-200: #7be084;
+  --color-emerald-400: #23c343;
+  --color-emerald-600: #00b42a;
+  --color-emerald-700: #009a29;
+
+  /* 字体:全站无衬线,标题靠字重而非衬线建立层级 */
+  --font-display: system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+:root {
+  --cg-paper: #f5f7fa;
+  --cg-card: #ffffff;
+  --cg-ink: #1d2129;
+  --cg-primary: #2b6bf3;
+  --cg-line: #e5e6eb;
+  --cg-text: #1d2129;
+  --cg-text-2: #4e5969;
+  --cg-text-3: #86909c;
+  --cg-shadow-card: 0 1px 2px rgb(29 33 41 / 0.04), 0 4px 16px rgb(29 33 41 / 0.06);
+  --cg-shadow-lift: 0 2px 6px rgb(29 33 41 / 0.08), 0 10px 28px rgb(29 33 41 / 0.1);
+  --cg-grad-primary: linear-gradient(90deg, #3d7fff 0%, #7b61ff 100%);
+  /* 原文高亮与卡片徽章同一语义族:命中=红系 复核=橙系 */
+  --cg-hit: #fdcdc5;
+  --cg-review: #ffe4ba;
+  --cg-selected: #ffb65c;
+}
+
 body {
   margin: 0;
   font-family: system-ui, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  background: #f6f7f9;
-  color: #1a1d21;
+  background: var(--cg-paper);
+  color: var(--cg-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: 0;
+  color: var(--cg-ink);
+}
+
+.cg-logo {
+  font-family: var(--font-display);
+  letter-spacing: 0;
+}
+
+/* ---------- 卡片与表面 ---------- */
+section.bg-white,
+li.bg-white,
+div.bg-white,
+aside.bg-white {
+  background: var(--cg-card);
+}
+
+section.rounded-xl,
+li.rounded-xl,
+li.rounded-lg {
+  box-shadow: var(--cg-shadow-card);
+}
+
+/* ---------- 按钮 ---------- */
+button.bg-blue-600 {
+  background: var(--cg-grad-primary);
+  box-shadow: 0 1px 2px rgb(29 33 41 / 0.12);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    filter 0.15s ease;
+}
+button.bg-blue-600:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: var(--cg-shadow-lift);
+}
+button.bg-blue-600:active:not(:disabled) {
+  transform: translateY(0);
+  filter: brightness(0.96);
+}
+
+button.bg-blue-600:disabled {
+  background: var(--cg-line);
+  color: var(--cg-text-3);
+  box-shadow: none;
+}
+
+/* 输入控件的统一焦点态 */
+textarea,
+input,
+select {
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+textarea:focus,
+input:focus,
+select:focus {
+  outline: none;
+  border-color: var(--cg-primary);
+  box-shadow: 0 0 0 3px rgb(43 107 243 / 0.25);
+}
+input[type='checkbox'] {
+  accent-color: var(--cg-primary);
+  width: 1rem;
+  height: 1rem;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cg-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- 合同正文:清晰无衬线 + 舒适行距 ---------- */
+.cg-doc {
+  font-family: var(--font-display);
+  line-height: 1.9;
+  color: #1d2129;
 }
 
 mark.contract-hit {
-  background: #ffe08a;
-  color: #1a1d21;
+  background: var(--cg-hit);
+  color: #1d2129;
+  border-radius: 2px;
+  border-bottom: 1px solid #f53f3f;
+  padding: 0.05em 0.1em;
 }
 
 mark.contract-selected {
-  background: #ff9d3c;
-  color: #1a1d21;
+  background: var(--cg-selected);
+  color: #1d2129;
+  border-radius: 2px;
+  padding: 0.05em 0.1em;
+  animation: cg-mark-pulse 0.7s ease-out 2;
+}
+
+mark.contract-review {
+  background: var(--cg-review);
+  color: #1d2129;
+  border-bottom: 1px dashed #ff7d00;
+  border-radius: 2px;
+  padding: 0.05em 0.1em;
+}
+
+/* ---------- 审计时间轴:竖线 + 圆点 ---------- */
+.cg-timeline {
+  position: relative;
+  padding-left: 1.1rem;
+}
+.cg-timeline::before {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 0.4rem;
+  bottom: 0.4rem;
+  width: 2px;
+  background: linear-gradient(180deg, var(--cg-line), rgb(43 107 243 / 0.45), var(--cg-line));
+}
+.cg-timeline > li {
+  position: relative;
+}
+.cg-timeline > li > span:first-child {
+  position: absolute;
+  left: -1.1rem;
+  top: 0.45rem;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--cg-card);
+  box-shadow: 0 0 0 1px var(--cg-line);
+}
+
+/* ---------- 动效 ---------- */
+@keyframes cg-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cg-mark-pulse {
+  0% {
+    background: #fff7e8;
+  }
+  100% {
+    background: var(--cg-selected);
+  }
+}
+
+.cg-fade-up {
+  animation: cg-fade-up 0.35s ease-out backwards;
+}
+
+/* 结果卡错峰淡入(最多 10 项,超出同延迟) */
+.cg-findings > li {
+  animation: cg-fade-up 0.35s ease-out backwards;
+}
+.cg-findings > li:nth-child(1) { animation-delay: 0ms; }
+.cg-findings > li:nth-child(2) { animation-delay: 55ms; }
+.cg-findings > li:nth-child(3) { animation-delay: 110ms; }
+.cg-findings > li:nth-child(4) { animation-delay: 165ms; }
+.cg-findings > li:nth-child(5) { animation-delay: 220ms; }
+.cg-findings > li:nth-child(6) { animation-delay: 275ms; }
+.cg-findings > li:nth-child(7) { animation-delay: 330ms; }
+.cg-findings > li:nth-child(8) { animation-delay: 385ms; }
+.cg-findings > li:nth-child(n + 9) { animation-delay: 440ms; }
+
+/* 页头与主区块入场 */
+header.mb-4,
+section.rounded-xl {
+  animation: cg-fade-up 0.3s ease-out backwards;
+}
+
+/* ---------- 无障碍:尊重减弱动态偏好 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

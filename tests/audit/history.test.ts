@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getReviewRecord, listReviewRecords, saveReviewRecord } from '../../src/audit/history';
+import { deleteReviewRecords, getReviewRecord, listReviewRecords, saveReviewRecord } from '../../src/audit/history';
 import { runReview } from '../../src/app/reviewFlow';
 import { loadDefaultRulePack } from '../../src/data/rules/rules';
 import type { RulePack } from '../../src/types/contract';
@@ -102,6 +102,22 @@ describe('审计历史存储', () => {
     store.setItem('contractguard.audit.v1', '{broken json');
     expect(listReviewRecords(store)).toEqual([]);
     store.setItem('contractguard.audit.v1', '{"not":"an array"}');
+    expect(listReviewRecords(store)).toEqual([]);
+  });
+
+  it('批量删除只移除指定记录并返回实际删除条数', () => {
+    const store = memoryStorage();
+    const a = outcome(60, 1);
+    const b = outcome(90, 2);
+    const c = outcome(60, 3);
+    saveReviewRecord(a.result, a.pack, a.events, store);
+    saveReviewRecord(b.result, b.pack, b.events, store);
+    saveReviewRecord(c.result, c.pack, c.events, store);
+
+    expect(deleteReviewRecords([a.result.reviewId, 'not-exist'], store)).toBe(1);
+    expect(listReviewRecords(store).map((r) => r.recordId)).toEqual([c.result.reviewId, b.result.reviewId]);
+    expect(deleteReviewRecords([], store)).toBe(0);
+    expect(deleteReviewRecords([b.result.reviewId, c.result.reviewId], store)).toBe(2);
     expect(listReviewRecords(store)).toEqual([]);
   });
 
