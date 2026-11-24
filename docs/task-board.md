@@ -35,7 +35,7 @@
 |---|---|---|---|
 | A-P0-01 V0.4 集成验收 | A | Done | PR #5 已合入 main（2026-11-24）；`docs/release-v04-acceptance.md` 记录命令实测（205 项）、采购 v1 命中→v2 通过、劳动六情形、双模式隔离、审计闭环与篡改失败样例；缺陷清单 F-01/F-02/F-03 |
 | A-P0-02 零规则守卫 | A | Done | PR #4 已合入 main（2026-11-24）；`runReview` 在启用规则数为 0（含空数组）时抛错阻断，不发审查、不存空历史；`tests/app/zero-rule-guard.test.ts` 5 项；合并后 210 项测试 + build + lint 通过 |
-| A-P0-03 审计接口兼容与历史回归 | A | Todo | 接口形状已在 A-P0-01 确认（`verifyExportJson` 返回 `records[]`、批量导出、摘要只覆盖 `record`）；待补批量导出完整性与存储上限/损坏/混合历史的回归测试 |
+| A-P0-03 审计接口兼容与历史回归 | A | Review | PR #7（分支 `test/a-audit-compat-v04`，未改 `src/audit/` 实现）；调用方全部为复数 `records`，无单数旧形状回退；新增 `tests/audit/v04-compat.test.ts` 6 项（形状锁定、摘要覆盖 record 全字段但不覆盖外层 `exportedAt`、跨模式混合历史不串线、旧/新/劳动三种历史并存、51→50 内容级上限）；216 项测试 + build + lint 通过。提案文档 `docs/types-proposal-audit-record.md` 的旧单数签名已加校正说明 |
 | A-P0-04 公开部署与匿名访问验证 | A | Todo | 当前 Qoder Sites 为白名单模式；待切公开、匿名浏览器实测，并把线上地址、commit SHA、日期写入 README |
 
 ## 未开始
