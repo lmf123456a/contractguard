@@ -72,7 +72,7 @@ saveReviewRecord(result, rulePack, events);
 - 审计兼容回归（2026-11-24 PR #7）：导出/校验接口固定为复数 `records`，摘要覆盖整条记录但不含外层导出时间戳；跨模式混合历史、旧版本历史与 50 条上限均有测试。
 - 测试 216 项、构建、lint 全部通过（合并后 main 复测）。
 
-尚未完成：A-P0-04 公网匿名访问、两次结果差异对比视图、演示材料（A-07）、站点白名单（需队友实际注册的 Qoder 登录邮箱或 UID）。
+尚未完成：两次结果差异对比视图、演示材料（A-07）。站点已公开可匿名访问，白名单不再是阻塞项。
 
 边界提醒：SHA-256 摘要仅用于导出文件完整性校验，且只覆盖记录内容、不覆盖外层导出时间戳，**不是法律存证**；历史不同步云端，换电脑或无痕模式看不到；「工作日」不换算为自然日，直接转人工复核。
 
@@ -88,7 +88,9 @@ saveReviewRecord(result, rulePack, events);
 最近一次发布（Qoder Sites，2026-11-24，构建自 main `72e4fd2`）：<https://contractguard-demo-qwdvjr3wsd9.qoder.zone>
 
 - 发布记录：actionId `904b6257-3e26-44c3-ad07-24c9728bdbb8`，`published: true`；产物 `dist/assets/index-ByV4SieP.js`（303.94 kB）、`dist/assets/index-BEMvgg2e.css`；`index.html` SHA-256 `446e961e1de4107ab9f87048fdba707ba7ab26879907836d5c4016577b4e061a`。其后的 `f15fc19`（PR #7）只增加测试与文档，构建产物完全相同，无需重新发布。
-- 当前访问限制：站点为 **`selected` 白名单模式**，需 Qoder 登录且仅名单内账号可打开；匿名 `curl` 首页返回 **401**，因此这**还不是**比赛验收 T01 要求的「公网可匿名访问」版本（任务 A-P0-04 未完成）。
-- 复现方式：`git clone` 本仓库 → `npm ci` → `npm run build` → `npm run preview`（或 `npm run dev`），产物与线上一致；纯前端静态应用，无后端依赖。
-- 正式对外公开与最终发布按比赛验收（T01 公网可访问）执行。
+- 访问模式：2026-11-24 起为 **`public`**（`get_site_access` → `mode: public`、`auth_integration_status: not_required`），任何人无需 Qoder 登录即可打开，满足比赛验收 T01「公网可访问」。
+- 匿名验证（可复现）：`curl https://contractguard-demo-qwdvjr3wsd9.qoder.zone/` → **200**，HTML 57,527 B 且引用 `index-ByV4SieP.js`；`curl .../assets/index-ByV4SieP.js` → **200**，303,943 B。
+- 线上功能实测（2026-11-24，见 `docs/release-v04-acceptance.md` 同法记录）：采购样例 A → 命中 1 / 需复核 1 / 通过 4；切「个人劳动合同」粘贴虚构文本 → 规则包 `pack-employment-v1 v1`，7 项检查为命中 2（试用期 9 个月超 6 个月基线、对劳动者约定违约金 20000 元）/ 需复核 2（工时休假、社会保险未可靠定位）/ 通过 3；保存后**刷新页面**审计历史仍在 1 条（条款正文已脱敏、`intake>rules_loaded>parse>review>report>saved` 六阶段完整）；「导出选中 JSON」→「校验最近导出」得「校验通过：1 条记录的 SHA-256 摘要与内容一致」。浏览器网络面板 fetch / xhr / websocket 请求数为 **0**，确认无后端环境运行。
+- 复现方式：`git clone` 本仓库 → `npm ci` → `npm run build` → `npm run preview`（或 `npm run dev`），产物与线上一致；纯前端静态应用，无后端依赖。应用不使用 URL 路由（视图由页面内状态切换），因此 `/rules` 之类的深链接返回 404 属预期，不是缺陷。
+- 已知局限：移动端关键路径**未用真机验证**（构建 CSS 含 40rem / 48rem / 80rem 响应式断点可作部分证据）；本轮证据以匿名 `curl` 输出与页面 DOM 文本、localStorage 内容记录，未附截图。
 - 静态站点**不得**把任何 LLM API Key 放进前端源码或浏览器可读的环境变量。
