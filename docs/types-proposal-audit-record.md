@@ -29,6 +29,15 @@ exportReviewRecord(recordId: string, storage?: StorageLike): Promise<string>
 verifyExportJson(text: string): Promise<{ ok: true; record: AuditRecord } | { ok: false; reason: string }>
 ```
 
+**实施结果（2026-11-24 校正，以 `src/audit/export.ts` 为准）**：上面第二行的单数 `record` 只是提案时的草图，实际落地为**复数数组**，以支持批量导出与逐条校验：
+
+```ts
+exportReviewRecords(recordIds: string[], storage?: StorageLike): Promise<string> // JSON 数组，元素仍是单条 v1 payload
+verifyExportJson(text: string): Promise<{ ok: true; records: AuditRecord[] } | { ok: false; reason: string }>
+```
+
+调用方一律读 `outcome.records`，不得改回单数形状；`tests/audit/v04-compat.test.ts` 有形状回归测试锁住这一点。摘要只覆盖 `record` 本身，外层 `exportedAt` 不在保护范围内。
+
 不手写 SHA-256、不引入第三方加密依赖。B 调用处需 `await`。
 
 ## 提案 3：事件阶段顺序
