@@ -2,7 +2,7 @@
 
 作者：C（引擎与规则负责人）
 日期：2026-11-24
-分支：审计轮 `test/c-employment-edge-cases`，修复轮 `fix/c-payment-date-point`、`fix/c-penalty-scope-wording`（基线 `main` = `e5d4677`）
+分支：审计轮 `test/c-employment-edge-cases`，修复轮 `fix/c-payment-date-point`、`fix/c-penalty-scope-wording`、`fix/c-probation-boundary-wording`（基线 `main` = `e5d4677`）
 性质：审计轮**只加测试与本清单，不改引擎行为**（任务书第 5 节：先报告实际失败用例与风险级别）；修复轮按「一个 Bug 一个小 PR」逐项处理，本清单同步标注状态。
 
 ## 0. 命令与数量
@@ -12,6 +12,7 @@
 | 审计 `test/c-employment-edge-cases` | 新增 `tests/engine/employment-adversarial.test.ts` 与本清单，引擎 0 行改动 | 52（43 反例行 + 3 结构不变量 + 6 缺陷锁定） | 21 文件 / **268 passed**（基线 216） | 通过 / 0 errors |
 | P0-1 `fix/c-payment-date-point` | `src/engine/extractor.ts`、`src/engine/evaluators/payment.ts`、`tests/engine/payment.test.ts`、审计集、本清单 | 10（5 日期点行为 + 5 引用一致性） | 21 文件 / **278 passed** | 通过 / 0 errors |
 | P0-2 `fix/c-penalty-scope-wording` | `src/engine/evaluators/employment.ts`（仅文案）、`tests/engine/employment.test.ts`、审计集、本清单 | 1 | 21 文件 / **279 passed** | 通过 / 0 errors |
+| P1-1+P1-2 `fix/c-probation-boundary-wording` | `src/engine/evaluators/employment.ts`（仅文案）、`tests/engine/employment.test.ts`、审计集、本清单 | 3 | 21 文件 / **282 passed** | 通过 / 0 errors |
 
 `npm run build` 即 `tsc -b && vite build`，类型检查覆盖 `src` 与 `tests`；`npm run lint` 为 oxlint，三轮均 0 warnings / 0 errors。
 
@@ -25,8 +26,8 @@
 | P0-2 | **P0 错误陈述** | 违约金在第一条、`培训服务期` 在第二条 | ~~`hit` 理由写「文中……**未见于**培训服务期或竞业限制语境」~~ **已修复**，见 §2 | 只声明本句／本条款范围 | C | 否 |
 | P0-3 | P1（现状等价 P0 的入口缺口） | 直调 `reviewContract`，采购规则包 + `contractType: 'employment'` | 照常产出采购结论 | 拒绝或降级 | C + A | 是（守卫放引擎还是入口） |
 | P0-4 | P2（用户路径已被 A 封堵） | 空规则包／全部规则停用后直调引擎 | `findings: []` | 至少一条 `needs_review` | C | 是（A/B 计数读法） |
-| P1-1 | P1 错漏提示 | 「试用期 3 个月。」（上限 6） | `pass` 理由只说「未超过内部规则上限」 | 明确「不构成法律合规判断」 | C | 否 |
-| P1-2 | P1 错漏提示 | 同上 | 建议只提「试用期工资与录用条件」 | 还应提示合同期限未被核对 | C | 否 |
+| P1-1 | P1 错漏提示 | 「试用期 3 个月。」（上限 6） | ~~`pass` 理由只说「未超过内部规则上限」~~ **已修复**，见 §4 | 明确「不构成法律合规判断」 | C | 否 |
+| P1-2 | P1 错漏提示 | 同上 | ~~建议只提「试用期工资与录用条件」~~ **已修复**，见 §4 | 还应提示合同期限未被核对 | C | 否 |
 | P1-3 | P1 错漏提示 | 「乙方违约的，应支付违约金贰万元。」 | 走「无数额」分支（`needs_review`，理由正确） | 保持 `needs_review`，但理由宜指出中文数字未被读取 | C | 否 |
 | P2-1 | P2 表现 | 采购 `pass` 结论 | `suggestion: '无需处理。'` | 说明本项未覆盖的范围 | C | 否 |
 | P2-2 | P2 表现 | 「3 月 15 日前支付」 | ~~`quote: '15 日前支付'`~~ **已随 P0-1 修复**：日期点引用只取「3 月 15 日」 | 引用止于日期成分 | C | 否 |
@@ -135,6 +136,16 @@ suggestion: 本项只核对约定长度，试用期工资与录用条件仍需�
 
 修复是纯文案：理由补「仅与本规则配置的阈值比较，不代表法律合规判断」，建议补「本项未核对合同期限档位、试用期工资与录用条件」。不改判定、不改 `Decision`，属 C 独立范围。
 
+#### 修复记录（分支 `fix/c-probation-boundary-wording`）
+
+| 位置 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `pass`／`hit` 理由 | 「试用期 3 个月未超过内部规则上限 6 个月。」 | 「试用期 3 个月未超过内部规则上限 6 个月；**这只是与规则配置阈值的单项比较，不代表法律合规判断**。」 |
+| `pass` 建议 | 「本项只核对约定长度，试用期工资与录用条件仍需人工复核。」 | 「本项未核对**合同期限**、试用期工资与录用条件，这些仍需人工复核。」 |
+| `hit` 建议 | 「建议与用人方协商将试用期调整至不超过 6 个月，并确认约定的起算日。」 | 同上并补「**合同期限**、试用期工资与录用条件本项未核对，仍需人工复核。」 |
+
+措辞刻意避开「法定」二字：引擎没有核对合同期限档位，任何「法定上限已满足」的暗示都不成立。新增测试同时锁定「同一文本把 `thresholdMonths` 从 6 改成 2，结论由 `pass` 变 `hit`」，用行为证明这是可编辑的内部数字而不是法律结论。判定、引用与偏移均未改动。
+
 ## 5. 已被反例证明有效的既有防护（无需改动）
 
 43 条反例里 41 条按保守预期通过（P0-1 修复后由 40 条增至 41 条），覆盖：
@@ -156,7 +167,7 @@ suggestion: 本项只核对约定长度，试用期工资与录用条件仍需�
 
 1. ~~**P0-1** 付款线日期点误判~~ **已完成**（`fix/c-payment-date-point`，含 P2-2 的日期引用收窄）；
 2. ~~**P0-2** 违约金命中理由限定范围~~ **已完成**（`fix/c-penalty-scope-wording`，纯文案）；
-3. **P1-1 + P1-2** 试用期边界声明（同上，纯文案，合成一个小 PR）——下一个；
+3. ~~**P1-1 + P1-2** 试用期边界声明~~ **已完成**（`fix/c-probation-boundary-wording`，纯文案）；
 4. **P0-3 / P0-4**：等 A（守卫位置与抛错语义）、B（筛选读法）回复后再动；
 5. **P2-1**：`pass` 建议「无需处理。」待与 A/B 的报告文案口径一起定，不单独立项。
 

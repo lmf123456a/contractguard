@@ -138,6 +138,27 @@ describe('试用期长度检查', () => {
     expect(f.reason).toContain('超过内部规则上限 2 个月');
   });
 
+  it('通过与命中都声明只是阈值单项比较，不代表法律合规判断', () => {
+    for (const limit of [6, 2]) {
+      const f = reviewOne(CLAUSE, 'R-EMP-006', withProbationLimit(limit)).findings[0];
+      expect(f.reason, `limit=${limit}`).toContain('单项比较');
+      expect(f.reason, `limit=${limit}`).toContain('不代表法律合规判断');
+    }
+  });
+
+  it('试用期结论必须提示合同期限未被本项核对，也不暗示法定上限已满足', () => {
+    for (const limit of [6, 2]) {
+      const f = reviewOne(CLAUSE, 'R-EMP-006', withProbationLimit(limit)).findings[0];
+      expect(f.suggestion, `limit=${limit}`).toContain('合同期限');
+      expect(`${f.reason}${f.suggestion}`, `limit=${limit}`).not.toMatch(/法定|法律上限/);
+    }
+  });
+
+  it('阈值是可编辑的内部数字：同一文本改阈值即改结论', () => {
+    expect(find(CLAUSE, 'R-EMP-006').decision).toBe('pass');
+    expect(reviewOne(CLAUSE, 'R-EMP-006', withProbationLimit(2)).findings[0].decision).toBe('hit');
+  });
+
   it('中文数字与全角数字按字面读出不算推断', () => {
     expect(find(`第一条 试用期\n试用期三个月。`, 'R-EMP-006').decision).toBe('pass');
     expect(find(`第一条 试用期\n试用期两个月。`, 'R-EMP-006').decision).toBe('pass');

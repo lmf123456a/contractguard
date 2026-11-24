@@ -193,17 +193,18 @@ describe('C-P0-01 反例驱动的劳动合同误判审计', () => {
     }
   });
 
-  it('缺陷锁定 P1-1｜试用期结论只说未超过内部上限，没有声明不构成法律合规判断', () => {
+  it('试用期结论声明只是与配置阈值的单项比较，不代表法律合规判断', () => {
     for (const body of ['试用期 3 个月。', '试用期 7 个月。']) {
       const { finding } = reviewRow({ ruleId: 'R-EMP-006', case: body, text: PROBATION(body), expect: 'pass' });
       expect(finding.reason).toContain('内部规则上限');
-      expect(`${finding.reason}${finding.suggestion}`).not.toMatch(/不代表法律|不构成法律|法律合规|法定上限/);
+      expect(`${finding.reason}${finding.suggestion}`).toMatch(/不代表法律合规判断/);
     }
   });
 
-  it('缺陷锁定 P1-2｜试用期通过提示只提工资与录用条件，未提示合同期限未被核对', () => {
+  it('合同期限未知时不暗示法定试用期已被满足', () => {
     const { finding } = reviewRow({ ruleId: 'R-EMP-006', case: '期限未知', text: PROBATION('试用期 6 个月。'), expect: 'pass' });
-    expect(finding.suggestion).not.toContain('合同期限');
+    expect(`${finding.reason}${finding.suggestion}`).not.toMatch(/法定|法律上限|不超过六个月即合法/);
+    expect(finding.suggestion).toContain('合同期限');
   });
 
   it('服务期在另一条款时，命中理由只声明本句与本条款的检查范围', () => {
