@@ -193,3 +193,70 @@ describe('付款期限的口径边界', () => {
     }
   });
 });
+
+/**
+ * C-P0-01 P0-1：日历日期与固定发款日不是账期长度。
+ * 「3 月 15 日前支付」里的 15 日是日期点，「每月 15 日」是发薪日，
+ * 都不能读成「15 天账期」去和内部上限比较，否则报告给出虚假通过。
+ */
+describe('日历日期与发款日不得当成账期（P0-1）', () => {
+  const calendarDate = `第一条 付款
+甲方应于 3 月 15 日前支付货款，账期另议。`;
+
+  const payday = `虚构劳动合同
+
+第三条 劳动报酬
+甲方于每月 15 日支付乙方工资 8000 元。`;
+
+  const fullDate = `第一条 付款
+乙方于 2027 年 1 月 31 日前交付完毕，甲方于验收合格后 75 日内付款。`;
+
+  const durationAfterDate = `第一条 付款
+甲方于 2026 年 3 月 1 日起 30 日内支付货款。`;
+
+  const paydayAndTerm = `第一条 付款
+甲方于每月 15 日支付乙方工资；货款于验收合格后 75 日内支付。`;
+
+  it('「3 月 15 日前支付」降级为人工复核，引用只取日期成分', () => {
+    const { payment } = paymentFindings(calendarDate, 60);
+    expect(payment.map((f) => f.decision)).toEqual(['needs_review']);
+    expect(payment[0].quote).toBe('3 月 15 日');
+    expect(payment[0].reason).toMatch(/日历日期|发款日|发薪日/);
+    expect(payment[0].reason).not.toContain('未超过内部规则上限');
+  });
+
+  it('「每月 15 日」发薪日不被读成 15 天账期', () => {
+    const { payment } = paymentFindings(payday, 60);
+    expect(payment.map((f) => f.decision)).toEqual(['needs_review']);
+    expect(payment[0].quote).toBe('每月 15 日');
+  });
+
+  it('同句里的交付日期被剔除后，真实账期仍照常判定', () => {
+    const { payment } = paymentFindings(fullDate, 60);
+    // 同一窗口里已有真实账期时，日期成分只被剔除，不再额外产出复核噪声
+    expect(payment.map((f) => f.decision)).toEqual(['hit']);
+    expect(payment[0].quote).toBe('75 日内付款');
+    expect(payment[0].reason).toContain('75 天');
+  });
+
+  it('日期之后紧跟的真实时长不受影响', () => {
+    const { payment } = paymentFindings(durationAfterDate, 60);
+    expect(payment.map((f) => f.decision)).toEqual(['pass']);
+    expect(payment[0].quote).toBe('30 日内支付');
+  });
+
+  it('发款日与账期并存时分别报告，不互相覆盖', () => {
+    const { payment } = paymentFindings(paydayAndTerm, 60);
+    expect(payment.map((f) => f.decision).sort()).toEqual(['hit', 'needs_review']);
+    expect(payment.find((f) => f.decision === 'hit')?.quote).toBe('75 日内支付');
+    expect(payment.find((f) => f.decision === 'needs_review')?.quote).toBe('每月 15 日');
+  });
+
+  it.each([calendarDate, payday, fullDate, durationAfterDate, paydayAndTerm])('引用与偏移一致 %#', (text) => {
+    const { payment } = paymentFindings(text, 60);
+    for (const f of payment) {
+      expect(f.quote).toBe(text.slice(f.start ?? -1, f.end ?? -1));
+      expect(f.end).toBeGreaterThan(f.start ?? 0);
+    }
+  });
+});
