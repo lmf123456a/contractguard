@@ -79,7 +79,7 @@
 
 | 编号 | 等级 | 现象 | 定位 | 修复方案（独立小 PR） |
 |---|---|---|---|---|
-| F-01 | **P0** | `runReview` 在「全部规则停用」时不阻断：仅统计 `enabledRules` 写入事件 meta，仍执行审查，可能产出空/全通过结果。UI 按钮已禁用（`WorkbenchPage.tsx:118`），但**直接调用 API 可绕过**。 | `src/app/reviewFlow.ts:77`（无启用数守卫） | **A-P0-02**：模式/立场校验后，若 `enabled===0` 抛清晰错误，不执行/不保存/不展示全通过；新增采购+劳动全停用阻断、≥1 启用正常、不产生错误历史的测试。允许改 `src/app/reviewFlow.ts`+`tests/app/`+`tests/flow.test.ts`。 |
+| F-01 | **P0** | `runReview` 在「全部规则停用」时不阻断：仅统计 `enabledRules` 写入事件 meta，仍执行审查，可能产出空/全通过结果。UI 按钮已禁用（`WorkbenchPage.tsx:118`），但**直接调用 API 可绕过**。 | `src/app/reviewFlow.ts:77`（无启用数守卫） | **A-P0-02**：模式/立场校验后，若 `enabled===0` 抛清晰错误，不执行/不保存/不展示全通过；新增采购+劳动全停用阻断、≥1 启用正常、不产生错误历史的测试。允许改 `src/app/reviewFlow.ts`+`tests/app/`+`tests/flow.test.ts`。 **已修复：PR #4 于 2026-11-24 合入 main（`2ae527d`），5 项测试见 `tests/app/zero-rule-guard.test.ts`。** |
 | F-02 | P2（ cosmetic） | 付款规则名「付款期限不超过 60 天」为静态字符串，改阈值到 90 后名称仍显示 60（判定理由正确用 90）。 | `src/data/rules/default-pack.json` 规则 `name`（C 所属） | 由 C 评估：名称与阈值解耦或动态渲染；非阻断，不影响判定正确性。 |
 | F-03 | P2（命名） | 违约金规则名「对劳动者约定违约金需人工确认」但判定为「命中风险·高」，名称与 decision 语义略有出入。 | `pack-employment-v1` 规则 `name`（C 所属） | 由 C 评估措辞；逻辑正确（标记+建议人工确认），非阻断。 |
 
@@ -93,6 +93,6 @@
 - [x] `npm ci && npm run test && npm run build && npm run lint` 全通过（§1，205 项）。
 - [x] 审计接口形状与任务书 A-P0-03 预期一致（§5）。
 - [ ] 公网访问核验：属 A-P0-04，本轮未做（当前 Qoder Sites 仍 selected 私有）。
-- [ ] 全规则停用 API 防护：属 A-P0-02，已列 F-01 待独立 PR。
+- [x] 全规则停用 API 防护：属 A-P0-02，已由 PR #4 修复并合入 main（2026-11-24，见 F-01 状态）。
 
-**A-P0-01 集成验收：通过。** 下一步建议按任务书顺序进入 A-P0-02（零规则守卫，独立 PR `fix/a-zero-rule-guard`）。
+**A-P0-01 集成验收：通过。** A-P0-02 已完成合入（PR #4），本验收记录由 PR #5 合入。合并后 main `2ae527d661ae95a77fefb8e8a54607a3496c01e1` 复测：`npm run test` **210 项通过**、`npm run build` 通过（`dist/assets/index-ByV4SieP.js` 303.94 kB）、`npm run lint` 0 警告 0 错误。下一步按任务书顺序进入 A-P0-03 / A-P0-04。
