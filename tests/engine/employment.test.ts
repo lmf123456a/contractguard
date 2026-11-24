@@ -197,6 +197,19 @@ describe('对劳动者约定违约金的检查', () => {
     expect(f.quote).toBe('乙方提前离职的，应向甲方支付违约金 20000 元');
   });
 
+  it('服务期写在另一条款时，命中理由只声明本句与本条款的检查范围', () => {
+    const f = find(`第一条 违约责任
+乙方提前离职的，应向甲方支付违约金 20000 元。
+
+第二条 培训服务期
+甲方出资送乙方专项培训，双方约定服务期 3 年。`, 'R-EMP-007');
+    expect(f.decision).toBe('hit');
+    expect(f.reason).toContain('该句及其所在条款');
+    expect(f.reason).not.toMatch(/文中[^。]*未见于/);
+    expect(f.suggestion).toContain('其他条款');
+    expect(f.quote).toBe('乙方提前离职的，应向甲方支付违约金 20000 元');
+  });
+
   it('培训服务期与竞业限制语境转人工判断', () => {
     for (const text of [
       '乙方违反竞业限制约定的，应向甲方支付违约金 50000 元。',

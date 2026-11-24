@@ -206,12 +206,13 @@ describe('C-P0-01 反例驱动的劳动合同误判审计', () => {
     expect(finding.suggestion).not.toContain('合同期限');
   });
 
-  it('缺陷锁定 P0-2｜服务期写在另一条款时，命中理由仍断言全文无服务期语境', () => {
+  it('服务期在另一条款时，命中理由只声明本句与本条款的检查范围', () => {
     const row = rows.find((r) => r.case === '服务期写在另一条款')!;
     const { finding } = reviewRow(row);
     expect(finding.decision).toBe('hit');
-    expect(finding.reason).not.toMatch(/该句及其所在条款|本条款内/);
-    expect(finding.suggestion).not.toContain('其他条款');
+    expect(finding.reason).toMatch(/该句及其所在条款|本条款内/);
+    expect(finding.reason).not.toMatch(/文中[^。]*未见于/);
+    expect(finding.suggestion).toContain('其他条款');
   });
 });
 

@@ -319,7 +319,7 @@ export function evaluateEmployeePenalty(rule: Rule, clauses: Clause[], rawText: 
         clue,
         'needs_review',
         sentenceSpan(sentence),
-        `合同在「${context}」语境下对劳动者约定违约金（${amount}），是否属于企业内部规则允许的两类情形需人工判断。`,
+        `该句或其所在条款出现「${context}」表述，并对劳动者约定违约金（${amount}），是否属于企业内部规则允许的两类情形需人工判断。`,
         '请人工核对该约定对应的期限、实际支出凭证与数额上限，本项不构成法律结论。',
       );
     }
@@ -328,8 +328,8 @@ export function evaluateEmployeePenalty(rule: Rule, clauses: Clause[], rawText: 
       clue,
       'hit',
       sentenceSpan(sentence),
-      `文中对劳动者一方约定违约金 ${amount}，且未见于培训服务期或竞业限制语境，触及企业内部用工基线。`,
-      '请与用人方书面确认该约定的适用情形；如不适用，建议删除或改写为对双方对等的责任表述。',
+      `该句及其所在条款内未见培训服务期或竞业限制表述，却对劳动者约定违约金 ${amount}，触及企业内部用工基线。`,
+      '请与用人方确认合同其他条款是否约定服务期或竞业限制；若不属这两类情形，建议删除或改写为对双方对等的责任表述。',
     );
   });
 }
