@@ -65,6 +65,14 @@ export function runReview(options: RunReviewOptions): RunReviewOutcome {
           '已阻止本次审查，请切换立场或改用匹配的规则包。',
       );
     }
+    // 入口层防护：全部规则停用时拒绝审查，避免产出「全部通过」的空结果误导用户。
+    // 不替代 C 在引擎纯函数内的单独防护；界面禁用按钮之外，直接调用本 API 同样被拦。
+    if (rulePack.rules.every((r) => !r.enabled)) {
+      throw new Error(
+        `规则包 ${rulePack.id} v${rulePack.version} 没有启用任何规则：已阻止本次审查，` +
+          '不会执行检查、保存空结果或显示「全部通过」。请至少启用一条规则后再试。',
+      );
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     emit('rules_loaded', 'error', message, { contractType, partySide });
