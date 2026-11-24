@@ -13,7 +13,7 @@ React 19 + TypeScript + Vite 8 + Tailwind CSS 4，测试用 Vitest 5。单仓库
 ```bash
 npm install
 npm run dev      # 本地开发
-npm run test     # 单元测试（Vitest，210 项）
+npm run test     # 单元测试（Vitest，216 项）
 npm run build    # 类型检查 + 生产构建
 npm run lint     # oxlint
 ```
@@ -61,19 +61,20 @@ saveReviewRecord(result, rulePack, events);
 
 ## 当前状态
 
-已合入 main（PR #1 审计模块、PR #2 双模式架构、PR #3 B 前端正式页面、C 引擎加固 `feature/engine-v02` 含劳动合同规则包）：
+已合入 main（PR #1 审计模块、PR #2 双模式架构、PR #3 B 前端正式页面、C 引擎加固 `feature/engine-v02` 含劳动合同规则包、PR #4 零规则守卫、PR #5 V0.4 验收记录、PR #7 审计兼容回归测试）：
 
 - 采购闭环：`runReview()` → 条款切分 → 付款期限规则 + 4 项必备条款检查 → `ReviewResult` + 真实审计事件；结果定位原文、改阈值存新版本重跑。
 - 劳动合同闭环（2026-11-23 集成 PR 开启）：劳动者视角规则包 `pack-employment-v1`（试用期上限、违约金、5 项必备条款）；采购规则与劳动规则在运行时互相隔离，混包直接拒绝。
-- 审计：历史存本机 localStorage（键 `contractguard.audit.v1`，上限 50 条，条款正文脱敏）+ 规则包锁定快照 + 真实阶段事件；JSON 导出带 SHA-256 摘要，可校验篡改。旧版历史记录标「旧版本数据」，不丢失、不误归类。
+- 审计：历史存本机 localStorage（键 `contractguard.audit.v1`，上限 50 条，条款正文脱敏）+ 规则包锁定快照 + 真实阶段事件；JSON 导出带 SHA-256 摘要（覆盖记录本身，不含导出时间戳），可校验篡改。旧版历史记录标「旧版本数据」，不丢失、不误归类。
 - 模式路由：不支持的场景/立场组合在引擎执行前明确拒绝；事件 ID 为 UUID，跨会话不重复。
 - B 的四个正式页面（工作台/结果/规则中心/审计历史）已替换临时页。
 - 零规则守卫（2026-11-24 PR #4）：规则包启用数为 0 时 `runReview` 抛错阻断，不发审查、不保存空历史、界面不会显示「全部通过」，直接调用 API 同样被拦。
-- 测试 210 项、构建、lint 全部通过（合并后 main 复测）。
+- 审计兼容回归（2026-11-24 PR #7）：导出/校验接口固定为复数 `records`，摘要覆盖整条记录但不含外层导出时间戳；跨模式混合历史、旧版本历史与 50 条上限均有测试。
+- 测试 216 项、构建、lint 全部通过（合并后 main 复测）。
 
-尚未完成：两次结果差异对比视图、演示材料（A-07）、A-06 最终公开发布与站点白名单（队友 Qoder 登录邮箱）。
+尚未完成：A-P0-04 公网匿名访问、两次结果差异对比视图、演示材料（A-07）、站点白名单（需队友实际注册的 Qoder 登录邮箱或 UID）。
 
-边界提醒：SHA-256 摘要仅用于导出文件完整性校验，**不是法律存证**；历史不同步云端，换电脑或无痕模式看不到；「工作日」不换算为自然日，直接转人工复核。
+边界提醒：SHA-256 摘要仅用于导出文件完整性校验，且只覆盖记录内容、不覆盖外层导出时间戳，**不是法律存证**；历史不同步云端，换电脑或无痕模式看不到；「工作日」不换算为自然日，直接转人工复核。
 
 ## 协作约定
 
@@ -84,8 +85,10 @@ saveReviewRecord(result, rulePack, events);
 
 ## 部署
 
-试部署已完成（Qoder Sites，2026-11-21）：<https://contractguard-demo-qwdvjr3wsd9.qoder.zone>
+最近一次发布（Qoder Sites，2026-11-24，构建自 main `72e4fd2`）：<https://contractguard-demo-qwdvjr3wsd9.qoder.zone>
 
-- 当前为**私有**站点：需 Qoder 登录，仅访问名单内账号可打开；队友邮箱由 A 加入名单。
-- 正式对外公开与最终发布按比赛验收（T01 公网可访问）在 B 的正式页面合入后执行。
+- 发布记录：actionId `904b6257-3e26-44c3-ad07-24c9728bdbb8`，`published: true`；产物 `dist/assets/index-ByV4SieP.js`（303.94 kB）、`dist/assets/index-BEMvgg2e.css`；`index.html` SHA-256 `446e961e1de4107ab9f87048fdba707ba7ab26879907836d5c4016577b4e061a`。其后的 `f15fc19`（PR #7）只增加测试与文档，构建产物完全相同，无需重新发布。
+- 当前访问限制：站点为 **`selected` 白名单模式**，需 Qoder 登录且仅名单内账号可打开；匿名 `curl` 首页返回 **401**，因此这**还不是**比赛验收 T01 要求的「公网可匿名访问」版本（任务 A-P0-04 未完成）。
+- 复现方式：`git clone` 本仓库 → `npm ci` → `npm run build` → `npm run preview`（或 `npm run dev`），产物与线上一致；纯前端静态应用，无后端依赖。
+- 正式对外公开与最终发布按比赛验收（T01 公网可访问）执行。
 - 静态站点**不得**把任何 LLM API Key 放进前端源码或浏览器可读的环境变量。
