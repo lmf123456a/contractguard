@@ -13,7 +13,7 @@ React 19 + TypeScript + Vite 8 + Tailwind CSS 4，测试用 Vitest 5。单仓库
 ```bash
 npm install
 npm run dev      # 本地开发
-npm run test     # 单元测试（Vitest，205 项）
+npm run test     # 单元测试（Vitest，210 项）
 npm run build    # 类型检查 + 生产构建
 npm run lint     # oxlint
 ```
@@ -67,7 +67,9 @@ saveReviewRecord(result, rulePack, events);
 - 劳动合同闭环（2026-11-23 集成 PR 开启）：劳动者视角规则包 `pack-employment-v1`（试用期上限、违约金、5 项必备条款）；采购规则与劳动规则在运行时互相隔离，混包直接拒绝。
 - 审计：历史存本机 localStorage（键 `contractguard.audit.v1`，上限 50 条，条款正文脱敏）+ 规则包锁定快照 + 真实阶段事件；JSON 导出带 SHA-256 摘要，可校验篡改。旧版历史记录标「旧版本数据」，不丢失、不误归类。
 - 模式路由：不支持的场景/立场组合在引擎执行前明确拒绝；事件 ID 为 UUID，跨会话不重复。
-- B 的四个正式页面（工作台/结果/规则中心/审计历史）已替换临时页；测试 205 项、构建、lint 全部通过。
+- B 的四个正式页面（工作台/结果/规则中心/审计历史）已替换临时页。
+- 零规则守卫（2026-11-24 PR #4）：规则包启用数为 0 时 `runReview` 抛错阻断，不发审查、不保存空历史、界面不会显示「全部通过」，直接调用 API 同样被拦。
+- 测试 210 项、构建、lint 全部通过（合并后 main 复测）。
 
 尚未完成：两次结果差异对比视图、演示材料（A-07）、A-06 最终公开发布与站点白名单（队友 Qoder 登录邮箱）。
 
