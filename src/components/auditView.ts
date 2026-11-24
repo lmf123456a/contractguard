@@ -69,13 +69,13 @@ export function recordMatchesQuery(record: AuditRecord, query: string): boolean 
   return recordSearchText(record).includes(q);
 }
 
-/** 风险构成匹配：只依据记录内真实结论计数，不做推断。 */
+/** 风险构成匹配：只依据记录内真实结论计数，不做推断。clean 要求至少一项真实「通过」，空 findings 不算全通过。 */
 export function matchRiskProfile(record: AuditRecord, profile: RiskProfile): boolean {
   if (profile === 'all') return true;
   const counts = countDecisions(record);
   if (profile === 'has_hit') return counts.hit > 0;
   if (profile === 'has_review') return counts.needsReview > 0;
-  return counts.hit === 0 && counts.needsReview === 0;
+  return counts.hit === 0 && counts.needsReview === 0 && counts.pass > 0;
 }
 
 /** 类型筛选 + 风险构成 + 关键词的组合视图（AND）；不改动入参数组。 */
