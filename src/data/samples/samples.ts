@@ -2,16 +2,29 @@ import samplePayment75 from './sample-payment-75.txt?raw';
 import samplePayment45 from './sample-payment-45.txt?raw';
 import sampleIncomplete from './sample-incomplete.txt?raw';
 import sampleWorkdays from './sample-payment-75-workdays.txt?raw';
+import sampleEmploymentClear from './sample-employment-clear-boundary.txt?raw';
+import sampleEmploymentRisk from './sample-employment-risk-review.txt?raw';
 import type { ContractType, PartySide } from '../../types/contract';
 
 /** 侧栏「合同样例」的二级目录分组。 */
-export type SampleGroup = 'enterprise_procurement' | 'personal_procurement';
+export type SampleGroup = 'enterprise_procurement' | 'personal_procurement' | 'employment_personal';
 
-export const sampleGroups: SampleGroup[] = ['enterprise_procurement', 'personal_procurement'];
+export const sampleGroups: SampleGroup[] = ['enterprise_procurement', 'personal_procurement', 'employment_personal'];
 
 export const sampleGroupLabel: Record<SampleGroup, string> = {
   enterprise_procurement: '企业采购合同',
   personal_procurement: '个人采购合同',
+  employment_personal: '个人劳动合同',
+};
+
+/**
+ * 分组与审查场景的对应关系：页面按当前模式取样例，绝不把采购样例塞进劳动合同通道。
+ * UI 只需调用 samplesForContractType(mode)，新增分组时在此登记即可，不必改页面逻辑。
+ */
+export const sampleGroupContractType: Record<SampleGroup, ContractType> = {
+  enterprise_procurement: 'manufacturing_procurement',
+  personal_procurement: 'manufacturing_procurement',
+  employment_personal: 'employment',
 };
 
 export interface ContractSample {
@@ -20,6 +33,10 @@ export interface ContractSample {
   purpose: string;
   text: string;
   group: SampleGroup;
+}
+
+export function samplesForContractType(contractType: ContractType): ContractSample[] {
+  return contractSamples.filter((s) => sampleGroupContractType[s.group] === contractType);
 }
 
 export const contractSamples: ContractSample[] = [
@@ -50,6 +67,20 @@ export const contractSamples: ContractSample[] = [
     purpose: '工作日口径不得当作自然日计算',
     text: sampleWorkdays,
     group: 'enterprise_procurement',
+  },
+  {
+    id: 'sample-employment-clear-boundary',
+    title: '样例 E · 试用期正好 6 个月',
+    purpose: '边界值：试用期等于内部 6 个月上限应判通过，违约金方向为甲方→乙方也应判通过',
+    text: sampleEmploymentClear,
+    group: 'employment_personal',
+  },
+  {
+    id: 'sample-employment-risk-review',
+    title: '样例 F · 试用期 9 个月与劳动者违约金',
+    purpose: '同时演示命中（试用期超限、对劳动者违约金）与需人工复核（工时休假、社会保险未定位）',
+    text: sampleEmploymentRisk,
+    group: 'employment_personal',
   },
 ];
 
