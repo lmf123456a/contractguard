@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MODES, canStartReview, isModeOpen, modeInfo } from '../../src/components/modes';
+import { MODES, canStartReview, isModeOpen, modeInfo, sampleGroupsForMode } from '../../src/components/modes';
 import { isValidModePair } from '../../src/data/rules/rules';
-import { contractSamples } from '../../src/data/samples/samples';
+import { contractSamples, samplesForContractType } from '../../src/data/samples/samples';
 
 describe('B-01 双模式入口逻辑', () => {
   it('模式元数据的类型与立场配对符合公共约定', () => {
@@ -31,5 +31,15 @@ describe('B-01 双模式入口逻辑', () => {
 
   it('未知模式抛出明确错误而不是静默降级', () => {
     expect(() => modeInfo('lease' as never)).toThrow(/未知合同模式/);
+  });
+
+  it('B 样例通道：侧栏分组与工作台样例都按当前模式过滤，两模式互不串线', () => {
+    expect(sampleGroupsForMode('manufacturing_procurement')).toEqual(['enterprise_procurement', 'personal_procurement']);
+    expect(sampleGroupsForMode('employment')).toEqual(['employment_personal']);
+    const procurement = samplesForContractType('manufacturing_procurement').map((s) => s.id);
+    const employment = samplesForContractType('employment').map((s) => s.id);
+    expect(procurement).toEqual(expect.arrayContaining(['sample-payment-75', 'sample-payment-45', 'sample-incomplete', 'sample-payment-75-workdays']));
+    expect(employment).toEqual(expect.arrayContaining(['sample-employment-clear-boundary', 'sample-employment-risk-review']));
+    expect(procurement.every((id) => !employment.includes(id))).toBe(true);
   });
 });

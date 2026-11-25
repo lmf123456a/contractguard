@@ -1,5 +1,5 @@
 import type { ContractType, RulePack } from '../types/contract';
-import { contractSamples, partySideLabel } from '../data/samples/samples';
+import { partySideLabel, samplesForContractType } from '../data/samples/samples';
 import { ContractInput } from '../components/ContractInput';
 import { canStartReview, isModeOpen, modeInfo, MODES } from '../components/modes';
 
@@ -101,8 +101,7 @@ export function WorkbenchPage({
       <ContractInput
         value={rawText}
         onChange={onRawTextChange}
-        samples={isEmployment ? [] : contractSamples}
-        samplesNote={isEmployment ? '劳动合同虚构样例将在审查引擎交付并验收后提供。' : undefined}
+        samples={samplesForContractType(mode)}
       />
 
       {noRules && (
