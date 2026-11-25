@@ -18,8 +18,9 @@ export const sampleGroupLabel: Record<SampleGroup, string> = {
 };
 
 /**
- * 分组与审查场景的对应关系：页面按当前模式取样例，绝不把采购样例塞进劳动合同通道。
- * UI 只需调用 samplesForContractType(mode)，新增分组时在此登记即可，不必改页面逻辑。
+ * 分组与审查场景的对应关系，是两个方向的唯一依据：
+ * 列表按模式取样例（`samplesForContractType`），点击样例决定落点通道（`sampleContractType`）。
+ * 新增分组时在此登记即可，页面逻辑不用改。
  */
 export const sampleGroupContractType: Record<SampleGroup, ContractType> = {
   enterprise_procurement: 'manufacturing_procurement',
@@ -33,10 +34,6 @@ export interface ContractSample {
   purpose: string;
   text: string;
   group: SampleGroup;
-}
-
-export function samplesForContractType(contractType: ContractType): ContractSample[] {
-  return contractSamples.filter((s) => sampleGroupContractType[s.group] === contractType);
 }
 
 export const contractSamples: ContractSample[] = [
@@ -83,6 +80,15 @@ export const contractSamples: ContractSample[] = [
     group: 'employment_personal',
   },
 ];
+
+/** 一份样例应落进哪个审查通道：分组是唯一依据，页面不得自行写死采购模式。 */
+export function sampleContractType(sample: ContractSample): ContractType {
+  return sampleGroupContractType[sample.group];
+}
+
+export function samplesForContractType(contractType: ContractType): ContractSample[] {
+  return contractSamples.filter((s) => sampleContractType(s) === contractType);
+}
 
 export const partySideLabel: Record<PartySide, string> = {
   buyer: '采购方立场',

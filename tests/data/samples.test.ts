@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   contractSamples,
+  sampleContractType,
   sampleGroupContractType,
   sampleGroupLabel,
   sampleGroups,
@@ -8,11 +9,16 @@ import {
 } from '../../src/data/samples/samples';
 import { loadEmploymentRulePack } from '../../src/data/rules/rules';
 import { runReview } from '../../src/app/reviewFlow';
+import { modeInfo } from '../../src/components/modes';
 
-function findings(sampleId: string) {
+function sampleById(sampleId: string) {
   const sample = contractSamples.find((s) => s.id === sampleId);
   if (!sample) throw new Error(`缺少样例 ${sampleId}`);
-  return runReview({ rawText: sample.text, partySide: 'buyer' }).result;
+  return sample;
+}
+
+function findings(sampleId: string) {
+  return runReview({ rawText: sampleById(sampleId).text, partySide: 'buyer' }).result;
 }
 
 describe('演示样例的预期结论', () => {
@@ -74,8 +80,7 @@ describe('侧栏样例二级目录分组', () => {
 
 describe('A-P1-05 劳动合同演示样例的预期结论', () => {
   function employmentReview(sampleId: string) {
-    const sample = contractSamples.find((s) => s.id === sampleId);
-    if (!sample) throw new Error(`缺少样例 ${sampleId}`);
+    const sample = sampleById(sampleId);
     const { result } = runReview({
       rawText: sample.text,
       contractType: 'employment',
@@ -155,11 +160,35 @@ describe('A-P1-05 劳动合同演示样例的预期结论', () => {
     }
   });
 
-  it('样例正文都明确标注虚构，不含真实主体与个人敏感信息', () => {
+  it('劳动样例正文都明确标注虚构，不含真实主体与个人敏感信息', () => {
     for (const sample of contractSamples.filter((s) => s.group === 'employment_personal')) {
       expect(sample.text).toContain('虚构');
       expect(sample.text).toContain('不对应任何真实用工关系');
       expect(sample.text).not.toMatch(/身份证|手机号|银行账号|社会保障卡号/);
+    }
+  });
+});
+
+// PR #10 审查发现的缺陷：侧栏曾把所有样例统一写进采购通道，
+// 于是「每月 15 日支付上月工资」被采购规则当成付款期限判 pass。点击路径见 tests/app/sample-intake.test.ts。
+describe('按样例落点通道审查时规则包不串线', () => {
+  const PROCUREMENT_PREFIXES = ['R-PAY-', 'R-ACC-', 'R-DEL-', 'R-BRE-', 'R-WAR-'];
+
+  it('每条样例在自己的通道里只拿到本通道的规则', () => {
+    for (const sample of contractSamples) {
+      const contractType = sampleContractType(sample);
+      const { result } = runReview({
+        rawText: sample.text,
+        contractType,
+        partySide: modeInfo(contractType).partySide,
+      });
+      if (contractType === 'employment') {
+        expect(result.rulePackId).toBe('pack-employment-v1');
+        expect(result.findings.every((f) => f.ruleId.startsWith('R-EMP-'))).toBe(true);
+      } else {
+        expect(result.rulePackId).toBe('pack-mfg-demo');
+        expect(result.findings.every((f) => PROCUREMENT_PREFIXES.some((p) => f.ruleId.startsWith(p)))).toBe(true);
+      }
     }
   });
 });

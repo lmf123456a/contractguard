@@ -1,8 +1,15 @@
 import { useState } from 'react';
 import type { ContractType, RulePack } from './types/contract';
 import { runReview, type RunReviewOutcome } from './app/reviewFlow';
+import { loadSampleIntoChannel } from './app/sampleIntake';
 import { loadDefaultRulePack, loadEmploymentRulePack } from './data/rules/rules';
-import { contractSamples, contractTypeLabel, sampleGroupLabel, sampleGroups, type SampleGroup } from './data/samples/samples';
+import {
+  contractSamples,
+  contractTypeLabel,
+  sampleGroupLabel,
+  sampleGroups,
+  type SampleGroup,
+} from './data/samples/samples';
 import { listReviewRecords, isLegacyRecord } from './audit/history';
 import { sortBySavedAtDesc } from './components/auditView';
 import { WorkbenchPage } from './pages/WorkbenchPage';
@@ -130,8 +137,10 @@ export default function App() {
   function loadSample(id: string) {
     const sample = contractSamples.find((s) => s.id === id);
     if (!sample) return;
-    setMode('manufacturing_procurement');
-    setDrafts((d) => ({ ...d, manufacturing_procurement: sample.text }));
+    // 落点通道由样例分组决定：劳动样例进劳动模式，另一通道的草稿原样保留
+    const next = loadSampleIntoChannel(drafts, sample);
+    setMode(next.mode);
+    setDrafts(next.drafts);
     setOutcome(null);
     setReviewedText('');
     setReviewError(null);
