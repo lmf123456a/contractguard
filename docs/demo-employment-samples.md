@@ -84,7 +84,7 @@ npm run build   # 通过；bundle 308.16 kB（两份样例正文内联，比上�
 npm run lint    # 0 警告 0 错误
 ```
 
-样例 txt 以 **LF** 入库（仓库 `core.autocrlf=input`），本分支最终产物为 `index-7i3vWuJb.js`；若本地编辑器把新建的 txt 转成 CRLF，产物哈希会变（曾测得 `index-BXKxT2BN.js` / 308.06 kB），结论不受影响，但按仓库现状以 LF 为准。
+**更正（2026-11-25 合并后复核）**：此处原写「样例 txt 以 **LF** 入库」，实测不成立——`main`（`601c0d3`）上 6 份样例 blob 全为 **CRLF**（`sample-employment-clear-boundary.txt` 29 行、`sample-employment-risk-review.txt` 23 行、采购四份 27/24/18/24 行含 `\r`），仓库无 `.gitattributes`，本地 `core.autocrlf=input` 只影响入库不影响检出，故 Windows 与 CI（ubuntu-latest）检出的字节一致。同时该行记录的产物名 `index-7i3vWuJb.js` 只是当时本地那一次构建的结果：合并后 `main` 本地构建为 `index-BYu9Sira.js`（308.16 kB）、CI 构建为 `index-BdwJbfAO.js`（307.98 kB），CSS 两端同为 `index-DnTt4mZ2.css`（24.80 kB）。**产物哈希跨平台不可比，不得作为一致性判定**；CRLF/LF 差异不影响本文档的任何结论（`Finding.quote === rawText.slice(start, end)` 在同一运行时内恒成立，236 项测试在本地与 CI 均通过）。取证见 `docs/qa-post-merge-2026-11-25.md`。
 
 浏览器实测（`npm run dev -- --port 5178`，2026-11-25 08:51）：
 
