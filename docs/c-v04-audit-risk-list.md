@@ -17,6 +17,7 @@
 | P0-3 `fix/c-engine-scenario-guard` | `src/engine/reviewer.ts`、审计集、本清单 | 5 | 22 文件 / **307 passed** | 通过 / 0 errors |
 | P0-4 `fix/c-engine-zero-rule-guard` | `src/engine/reviewer.ts`、审计集、本清单 | 2（另把 2 条缺陷锁定转正） | 22 文件 / **309 passed** | 通过 / 0 errors |
 | 口径确认 `test/c-sample-caliber-confirm` | `tests/engine/employment.test.ts`、本清单（引擎 0 行改动） | 5 | 22 文件 / **314 passed** | 通过 / 0 errors |
+| severity 口径 `fix/c-pass-severity-convention` | `src/engine/evaluators/payment.ts`、`employment.ts`、`tests/engine/required.test.ts`、`consistency.test.ts`、本清单 | 3 | 22 文件 / **317 passed** | 通过 / 0 errors |
 
 新 main 自身为 236 条（A 的样例与入口测试 +20）。`npm run build` 即 `tsc -b && vite build`，类型检查覆盖 `src` 与 `tests`；`npm run lint` 为 oxlint，四轮均 0 warnings / 0 errors。CI（`.github/workflows/ci.yml`，A-WAIT-01）跑的正是这三条命令。
 
@@ -46,6 +47,7 @@
 | P1-3 | P1 错漏提示 | 「乙方违约的，应支付违约金贰万元。」 | 走「无数额」分支（`needs_review`，理由正确） | 保持 `needs_review`，但理由宜指出中文数字未被读取 | C | 否 |
 | P2-1 | P2 表现 | 采购 `pass` 结论 | `suggestion: '无需处理。'` | 说明本项未覆盖的范围 | C | 否 |
 | P2-2 | P2 表现 | 「3 月 15 日前支付」 | ~~`quote: '15 日前支付'`~~ **已随 P0-1 修复**：日期点引用只取「3 月 15 日」 | 引用止于日期成分 | C | 否 |
+| P2-3 | P2 口径 | payment 缺阈值分支、reviewer 未登记 kind 分支 | `needs_review` 未写 severity，与其余 needs_review 不齐 | 写 `rule.severity` | C | 否 |
 
 ## 2. P0 详述
 
@@ -232,4 +234,4 @@ suggestion: 本项只核对约定长度，试用期工资与录用条件仍需�
 3. **样例 F 缺工时/社保给 `needs_review`：确认**。与「不断言缺失」红线一致；理由用「可能缺失，也可能因写法不同未被识别」双可能措辞，建议请人工核查。新增用例锁定 `clauseId` 无定义 + 「未在文中可靠定位」。
 4. **解析登记复核：E=7 / F=5 成立**。独立数两份 txt 的行首编号（7 / 5），与 A 在 `tests/engine/parser.test.ts:252-253` 补的两行一致；偏移回切 it.each 全绿。
 5. **汇总矩阵锁定**：新增引擎级断言（E 命中 0／复核 0／通过 7；F 2／2／3，逐规则 decision 矩阵），结论由引擎实算，样例只是输入文本。
-6. **A 留给 C 的观察（required 的 pass 不写 severity）确认为口径不一致**：payment 与 employment 全分支都写 `severity: rule.severity`，仅 `required.ts` 的 pass 漏写；界面无影响（`FindingCard.tsx:43` 只在 hit 显示等级），但导出 JSON 口径不齐。按「一个 Bug 一个小 PR」另出 `fix/c-required-pass-severity`，不混进口径确认分支。
+6. **A 留给 C 的观察（required 的 pass 不写 severity）按跨线口径统一处理**：`tests/engine/required.test.ts:88` 既有锁定断言 pass 无 severity，说明既有约定是「通过不带风险等级」；真正不一致的是 payment／employment 在 pass 里写了 `severity`（导出里会出现「通过却标高风险」）。修复方向为**统一成 pass 不写 severity**：改 `payment.ts` 的 `verdictDraft` 与 `employment.ts` 的 `draft()` 两处，required 保持原样，不翻转既有锁定测试。新增跨线口径用例（采购／劳动各一条：pass 必 undefined、hit 必等于规则配置等级）。界面无影响（`FindingCard.tsx:43` 只在 hit 显示等级）。剩余口径差异登记 P2：payment 缺阈值分支与 reviewer 未登记 kind 分支的 `needs_review` 也未写 severity，留后续小 PR。

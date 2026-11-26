@@ -57,6 +57,20 @@ describe('四项形式检查只在拿到实质线索时判 pass', () => {
     expect(f.reason).toContain('保修责任');
   });
 
+  it('pass 不带风险等级：通过结论不标 severity，与付款/劳动线口径一致', () => {
+    const texts: Record<string, string> = {
+      'R-ACC-002': '第一条 验收\n甲方在到货后 10 日内完成验收并出具验收单。',
+      'R-DEL-003': '第一条 交付\n乙方于 2027 年 2 月 1 日前交货至甲方车间。',
+      'R-BRE-004': '第一条 违约责任\n违约方按合同总价 5% 支付违约金并赔偿损失。',
+      'R-WAR-005': '第一条 质量保证\n质保期 12 个月，由乙方免费保修。',
+    };
+    for (const [ruleId, text] of Object.entries(texts)) {
+      const f = findingOf(text, ruleId);
+      expect(f.decision, ruleId).toBe('pass');
+      expect(f.severity, ruleId).toBeUndefined();
+    }
+  });
+
   it('pass 的措辞只能声称形式核对，并保留人工复核', () => {
     const texts = [
       '第一条 验收\n甲方在到货后 10 日内完成验收。',
