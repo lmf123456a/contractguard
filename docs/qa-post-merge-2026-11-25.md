@@ -94,7 +94,7 @@ npm run lint   → oxlint：Found 0 warnings and 0 errors.（55 files，116 rule
 |---|---|---|---|---|
 | P1-A | 工作台输入区样例列表未按通道过滤：`src/pages/WorkbenchPage.tsx:104` 传 `isEmployment ? [] : contractSamples`，劳动模式下**没有任何样例**且第 105 行仍显示过期提示「劳动合同虚构样例将在审查引擎交付并验收后提供。」（实测 `staleNote: true`），与样例已交付、文本已填入的事实矛盾；采购模式下则平铺全部 6 条（含 E/F 劳动样例，无分组标签，实测 chips 12 = 侧栏 6 + 输入区 6） | B（`src/pages/`） | 本轮浏览器实测 | 改为 `samples={samplesForContractType(mode)}` 并删除该 `samplesNote`；数据层函数已在 `main`，无需改 A 的文件 |
 | P1-B | **窄屏下劳动样例完全不可达**：侧栏是 `<aside class="hidden … md:block">`，而工作台输入区在劳动模式下样例为空（P1-A）→ 视口 < 768px 时用户无法一键填入任何劳动样例，只能手动粘贴 | B | `App.tsx:227` 侧栏 class + P1-A 实测 | 修好 P1-A 即自动解决；移动端仍未真机验证 |
-| P1-C | 线上站点落后 `main`：线上产物仍是 `index-ByV4SieP.js`（构建自 `72e4fd2`），不含劳动样例与 CI；`main` 本地产物为 `index-BYu9Sira.js`（308.16 kB） | A（发布动作需负责人指示） | README「部署」+ 本轮构建 | 重新发布 Qoder Sites，并同步更新 README 部署段的产物与 actionId |
+| P1-C | 线上站点落后 `main`：线上产物仍是 `index-ByV4SieP.js`（构建自 `72e4fd2`），不含劳动样例与 CI；`main` 本地产物为 `index-BYu9Sira.js`（308.16 kB） | A（发布动作需负责人指示） | README「部署」+ 本轮构建 | 重新发布 Qoder Sites，并同步更新 README 部署段的产物与 actionId。**已闭环（2026-11-26，负责人指示后执行）**：构建自 `c14c33d`，actionId `da3662c1-87da-446c-b3c9-3b54b91d8ddb`、发布操作 `01a21600-2680-78e7-ba28-e8fdc7d7c736`，`published: true` / `committed: true`；线上 JS SHA-256 `24aaae76…865c57` 与本地 `dist` 一致，旧产物 `index-ByV4SieP.js` 已 404；线上实测样例 F → `pack-employment-v1 · 7/7`、命中 2 / 需复核 2 / 通过 3、无站外请求。README「部署」段已同步（本 PR） |
 | P1-D | C 的三个口径未回、且 C 的分支未开 PR：`docs/demo-employment-samples.md` §2 的「=6 个月判通过」「向乙方加付赔偿金判 pass」「needs_review 措辞」待确认；远端已有 `fix/c-probation-boundary-wording`（4 commits，改 `tests/engine/employment.test.ts`、`tests/engine/payment.test.ts`）但**未开 PR**，与 A 在 `tests/engine/parser.test.ts` 登记的 E=7 / F=5 可能撞行 | C | `git ls-remote` + `git diff --stat` | C 开 PR 后由 A 复核冲突；A 不代改 `src/engine/`、`src/data/rules/` |
 
 ### P2（记录在案，不阻塞演示）
@@ -112,6 +112,6 @@ npm run lint   → oxlint：Found 0 warnings and 0 errors.（55 files，116 rule
 
 - **已合并**：PR #10（`601c0d3`）、PR #11（`b654a65`）。
 - **已验收**：A-WAIT-01 CI（三次运行全绿，两个触发条件均实测）；A-P1-05 的 A 交付部分（数据层分组、落点纯函数、审查链路、五项检查的浏览器实测证据）。
-- **待联调**：P1-A / P1-B（B 的工作台接线）、P1-D（C 的口径确认与 PR）、P2-A（保存态）、P2-E（Node 基线）。
-- **待发布**：P1-C（重新发布 Qoder Sites 并更新 README 部署记录）——发布是对外可见动作，等负责人指示后执行。
+- **待联调**：P1-A / P1-B（B 的工作台接线，**本次重发未包含**，线上劳动模式输入区仍无样例且提示语过期）、P1-D（C 的口径确认与 PR）、P2-A（保存态）、P2-E（Node 基线）。
+- **已发布**：P1-C 于 2026-11-26 闭环（负责人指示后重发 Qoder Sites，构建自 `c14c33d`，证据见上表与 README「部署」段）。
 - **未开始**：A-P2-06 两次结果差异对比视图（先出 `docs/result-diff-proposal.md`）、A-07 演示材料。
