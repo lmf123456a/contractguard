@@ -92,18 +92,35 @@ describe('DOCX 抽取形态的引擎兼容（C-P1-04）', () => {
   });
 
   /**
-   * 缺陷锁定 P1-4：付款线的含糊限定词窗口以单个换行为句界，DOCX 软换行把「约」／「另行协商」
-   * 切到上一行后窗口看不见限定词，落 pass（虚假通过）。保守预期 needs_review。
-   * 修好后本条转红，逼着摘掉 bug 标记；修复见 fix/c-docx-soft-break-hedge。
+   * P1-4 已修复（fix/c-docx-soft-break-hedge）：单个 LF 视为软换行，限定词窗口跨行查找；
+   * 空行与 CR 仍是硬边界。引用仍只取期限成分，不圈进上一行。
    */
-  it('缺陷锁定 P1-4｜软换行切断含糊限定词时付款线当前误判 pass', () => {
-    for (const text of [
-      `第一条 付款\n甲方于验收合格后约\n75 日内付款。`,
-      `第一条 付款\n付款时间另行协商\n甲方于验收合格后 75 日内付款。`,
-    ]) {
+  it('软换行切断含糊限定词时仍降级复核，引用不圈进上一行', () => {
+    for (const [text, hedge] of [
+      [`第一条 付款\n甲方于验收合格后约\n75 日内付款。`, '「约」'],
+      [`第一条 付款\n付款时间另行协商\n甲方于验收合格后 75 日内付款。`, '另行协商'],
+    ] as const) {
       const payment = paymentOf(text);
       expect(payment, text).toHaveLength(1);
-      expect(payment[0].decision, text).not.toBe('needs_review');
+      expect(payment[0].decision, text).toBe('needs_review');
+      expect(payment[0].reason, text).toContain(hedge);
+      expect(payment[0].quote).toBe(text.slice(payment[0].start ?? -1, payment[0].end ?? -1));
     }
+  });
+
+  it('软换行切在数字与单位之间时不猜期限，落未定位复核', () => {
+    const text = `第一条 付款\n甲方于验收合格后 75 日\n左右付款。`;
+    const payment = paymentOf(text);
+    expect(payment).toHaveLength(1);
+    expect(payment[0].decision).toBe('needs_review');
+    expect(payment[0].reason).toContain('未能在合同中可靠定位');
+    expect(payment[0].quote).toBeUndefined();
+  });
+
+  it('空行仍是硬边界：上一段的限定词不污染本段期限', () => {
+    const text = `第一条 付款\n付款时间另行协商\n\n第二条 付款\n甲方于验收合格后 75 日内付款。`;
+    const payment = paymentOf(text);
+    expect(payment.map((f) => f.decision)).toEqual(['hit']);
+    expect(payment[0].quote).toBe('75 日内付款');
   });
 });
