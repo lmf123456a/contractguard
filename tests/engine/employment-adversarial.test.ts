@@ -113,7 +113,6 @@ const rows: readonly Row[] = [
     // 用真实账期写法，避免与 P0-1 的日期点修复互相掩盖：这里考的是场景守卫本身
     text: `虚构劳动合同\n\n第一条 报酬支付\n甲方于验收合格后 75 日内支付乙方报酬。`,
     expect: 'needs_review',
-    bug: 'P0-3',
   },
 ];
 
@@ -214,6 +213,73 @@ describe('C-P0-01 反例驱动的劳动合同误判审计', () => {
     expect(finding.reason).toMatch(/该句及其所在条款|本条款内/);
     expect(finding.reason).not.toMatch(/文中[^。]*未见于/);
     expect(finding.suggestion).toContain('其他条款');
+  });
+});
+
+describe('C-P0-03 直调引擎的场景守卫（P0-3 已修复）', () => {
+  const TEXT = `虚构劳动合同\n\n第一条 报酬支付\n甲方于验收合格后 75 日内支付乙方报酬。`;
+
+  it('采购规则包直调进劳动场景时只给占位复核，不产出采购结论', () => {
+    const result = reviewContract({
+      rawText: TEXT,
+      contractType: 'employment',
+      partySide: 'employee',
+      rulePack: loadDefaultRulePack(),
+    });
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0].ruleId).toBe('-');
+    expect(result.findings[0].decision).toBe('needs_review');
+    expect(result.findings[0].reason).toContain('不一致');
+    expect(result.findings[0].reason).toContain('未执行任何规则');
+    expect(result.findings[0].start).toBeUndefined();
+    expect(result.findings[0].quote).toBeUndefined();
+  });
+
+  it('劳动规则包直调进采购场景时同样降级', () => {
+    const result = reviewContract({
+      rawText: `第一条 付款\n甲方于验收合格后 75 日内付款。`,
+      contractType: 'manufacturing_procurement',
+      partySide: 'buyer',
+      rulePack: loadEmploymentRulePack(),
+    });
+    expect(result.findings.map((f) => f.ruleId)).toEqual(['-']);
+    expect(result.findings[0].decision).toBe('needs_review');
+  });
+
+  it('合同类型一致但立场不一致时也降级', () => {
+    const result = reviewContract({
+      rawText: TEXT,
+      contractType: 'employment',
+      partySide: 'buyer',
+      rulePack: loadEmploymentRulePack(),
+    });
+    expect(result.findings.map((f) => f.ruleId)).toEqual(['-']);
+    expect(result.findings[0].reason).toContain('立场');
+  });
+
+  it('场景匹配时守卫不越权拦截，七条规则照常产出', () => {
+    const result = reviewContract({
+      rawText: TEXT,
+      contractType: 'employment',
+      partySide: 'employee',
+      rulePack: loadEmploymentRulePack(),
+    });
+    expect(result.findings).toHaveLength(7);
+    expect(result.findings.map((f) => f.ruleId)).not.toContain('-');
+  });
+
+  it('守卫占位仍遵守引用不变量：无位置即无引用', () => {
+    const result = reviewContract({
+      rawText: TEXT,
+      contractType: 'employment',
+      partySide: 'employee',
+      rulePack: loadDefaultRulePack(),
+    });
+    const f = result.findings[0];
+    expect(f.clauseId).toBeUndefined();
+    expect(f.start).toBeUndefined();
+    expect(f.end).toBeUndefined();
+    expect(f.quote).toBeUndefined();
   });
 });
 

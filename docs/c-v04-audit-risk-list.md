@@ -14,6 +14,7 @@
 | P0-1 `fix/c-payment-date-point` | `src/engine/extractor.ts`、`src/engine/evaluators/payment.ts`、`tests/engine/payment.test.ts`、审计集、本清单 | 10（5 日期点行为 + 5 引用一致性） | 22 文件 / **298 passed** | 通过 / 0 errors |
 | P0-2 `fix/c-penalty-scope-wording` | `src/engine/evaluators/employment.ts`（仅文案）、`tests/engine/employment.test.ts`、审计集、本清单 | 1 | 22 文件 / **299 passed** | 通过 / 0 errors |
 | P1-1+P1-2 `fix/c-probation-boundary-wording` | `src/engine/evaluators/employment.ts`（仅文案）、`tests/engine/employment.test.ts`、审计集、本清单 | 3 | 22 文件 / **302 passed** | 通过 / 0 errors |
+| P0-3 `fix/c-engine-scenario-guard` | `src/engine/reviewer.ts`、审计集、本清单 | 5 | 22 文件 / **307 passed** | 通过 / 0 errors |
 
 新 main 自身为 236 条（A 的样例与入口测试 +20）。`npm run build` 即 `tsc -b && vite build`，类型检查覆盖 `src` 与 `tests`；`npm run lint` 为 oxlint，四轮均 0 warnings / 0 errors。CI（`.github/workflows/ci.yml`，A-WAIT-01）跑的正是这三条命令。
 
@@ -36,7 +37,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | P0-1 | **P0 虚假通过** | 「甲方于每月 15 日支付乙方工资 8000 元。」／「甲方应于 3 月 15 日前支付货款」 | ~~`R-PAY-001` = `pass`「付款期限 15 天未超过内部规则上限 60 天。」+「无需处理。」~~ **已修复**，见 §2 | `needs_review` | C | 否 |
 | P0-2 | **P0 错误陈述** | 违约金在第一条、`培训服务期` 在第二条 | ~~`hit` 理由写「文中……**未见于**培训服务期或竞业限制语境」~~ **已修复**，见 §2 | 只声明本句／本条款范围 | C | 否 |
-| P0-3 | P1（现状等价 P0 的入口缺口） | 直调 `reviewContract`，采购规则包 + `contractType: 'employment'` | 照常产出采购结论 | 拒绝或降级 | C + A | 是（守卫放引擎还是入口） |
+| P0-3 | P1（现状等价 P0 的入口缺口） | 直调 `reviewContract`，采购规则包 + `contractType: 'employment'` | ~~照常产出采购结论~~ **已修复**，见 §2 | 拒绝或降级 | C | 否（按降级实现，A 入口抛错保留） |
 | P0-4 | P2（用户路径已被 A 封堵） | 空规则包／全部规则停用后直调引擎 | `findings: []` | 至少一条 `needs_review` | C | 是（A/B 计数读法） |
 | P1-1 | P1 错漏提示 | 「试用期 3 个月。」（上限 6） | ~~`pass` 理由只说「未超过内部规则上限」~~ **已修复**，见 §4 | 明确「不构成法律合规判断」 | C | 否 |
 | P1-2 | P1 错漏提示 | 同上 | ~~建议只提「试用期工资与录用条件」~~ **已修复**，见 §4 | 还应提示合同期限未被核对 | C | 否 |
@@ -115,6 +116,21 @@
 
 复现输入已换成「甲方于验收合格后 75 日内支付乙方报酬。」：原先用的发薪日文本会被 P0-1 的修复顺带变成 `needs_review`，掩盖场景守卫缺失这一独立问题。
 
+#### 修复记录（分支 `fix/c-engine-scenario-guard`）
+
+任务板把「完善底层引擎防护」列为 C 的 P0 后实施。语义选**降级**而非抛错：`reviewContract` 保持「只返回数据」的纯函数契约，调用方不需要 try/catch；用户路径仍由 A 在 `src/app/reviewFlow.ts:54-67` 抛错阻断，两层不互相替代。若 A 后续要求引擎抛错，另出 PR 改语义。
+
+改动只在 `src/engine/reviewer.ts`：分派规则前先比对 `rulePack.contractType/partySide` 与 `input.contractType/partySide`，不一致时只产出一条 `ruleId: '-'` 的 `needs_review` 占位（沿用空文本／无结构两处既有占位约定），不执行任何规则、不填位置。
+
+| 输入 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 采购规则包 + `contractType: 'employment'` | 照常产出 `R-PAY-001` 等采购结论 | 1 条 `needs_review`，`ruleId: '-'`，理由「规则包 … 面向「企业采购合同·采购方立场」，与本次审查场景「劳动合同·劳动者立场」不一致，引擎未执行任何规则。」 |
+| 劳动规则包 + `contractType: 'manufacturing_procurement'` | 照常产出劳动结论 | 同上占位 |
+| 类型一致但 `partySide` 不一致 | 照常产出结论 | 同上占位，理由含「立场」 |
+| 场景匹配 | 七条规则照常 | 不变（守卫不越权拦截，断言 7 条且无 `-`） |
+
+B 的读法已核对：`src/pages/ResultPage.tsx:42,172` 用 `ruleNames.get(f.ruleId) ?? f.ruleId` 兜底，`FindingCard.tsx:46` 直接渲染 `ruleId`，`'-'` 占位不会打崩界面；A 的 `report` 事件把它计入 `needsReview`，不会误读成全通过。
+
 ## 3. P0-4 零规则／全停用：兼容性分析（提交给 A、B）
 
 现状：`reviewContract` 对空 `rules` 或全停用返回 `findings: []`，不产出任何结论。
@@ -180,7 +196,7 @@ suggestion: 本项只核对约定长度，试用期工资与录用条件仍需�
 1. ~~**P0-1** 付款线日期点误判~~ **已完成**（`fix/c-payment-date-point`，含 P2-2 的日期引用收窄）；
 2. ~~**P0-2** 违约金命中理由限定范围~~ **已完成**（`fix/c-penalty-scope-wording`，纯文案）；
 3. ~~**P1-1 + P1-2** 试用期边界声明~~ **已完成**（`fix/c-probation-boundary-wording`，纯文案）；
-4. **P0-3 / P0-4**：等 A（守卫位置与抛错语义）、B（筛选读法）回复后再动；
+4. ~~**P0-3** 引擎场景守卫~~ **已完成**（`fix/c-engine-scenario-guard`，降级为占位复核）；**P0-4** 见下一分支；
 5. **P2-1**：`pass` 建议「无需处理。」待与 A/B 的报告文案口径一起定，不单独立项。
 
 每个 PR 附：允许改动文件、误判复现输入、修复前后 `reason`／`Decision` 对比、测试证据、剩余限制。摘掉 `rows[].bug` 标记与该行的「缺陷锁定」用例同 PR 完成。
