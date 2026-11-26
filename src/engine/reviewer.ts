@@ -40,8 +40,18 @@ export function reviewContract(input: ReviewInput): ReviewResult {
       suggestion: '请人工核查合同排版，或按可识别格式补充编号。',
     });
   } else {
-    for (const rule of rulePack.rules) {
-      if (!rule.enabled) continue;
+    const enabled = rulePack.rules.filter((r) => r.enabled);
+    // 整包无启用规则时不能返回空 findings：界面会把「没有结论」读成「全部通过」。
+    // 单条规则停用仍不产出该条结论，占位只针对整包，不破坏既有约定。
+    if (enabled.length === 0) {
+      drafts.push({
+        ruleId: '-',
+        decision: 'needs_review',
+        reason: `规则包 ${rulePack.id} v${rulePack.version} 没有启用任何规则，引擎未执行任何检查。`,
+        suggestion: '请在规则中心至少启用一条规则后重跑；本条不代表合同已通过审查。',
+      });
+    }
+    for (const rule of enabled) {
       // 按 kind 显式分派，新增规则类型时必须在此登记，不能悄悄落到别的执行器上
       switch (rule.kind) {
         case 'payment_days_max':
