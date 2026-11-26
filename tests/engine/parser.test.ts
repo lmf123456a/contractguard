@@ -248,6 +248,9 @@ describe('parseContract：前言与结构不确定', () => {
     'sample-payment-45': 6,
     'sample-incomplete': 4,
     'sample-payment-75-workdays': 6,
+    // A-P1-05 新增劳动合同样例（A 补登记，待 C 复核）：编号条款数 = parseContract 结果去掉前言 A00
+    'sample-employment-clear-boundary': 7,
+    'sample-employment-risk-review': 5,
   };
 
   it.each(contractSamples)('样例 $id → 偏移可回切、区间不重叠、前言成 A00', (sample) => {
