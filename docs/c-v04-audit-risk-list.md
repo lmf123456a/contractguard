@@ -2,19 +2,31 @@
 
 作者：C（引擎与规则负责人）
 日期：2026-11-24
-分支：审计轮 `test/c-employment-edge-cases`，修复轮 `fix/c-payment-date-point`、`fix/c-penalty-scope-wording`、`fix/c-probation-boundary-wording`（基线 `main` = `e5d4677`）
+分支：审计轮 `test/c-employment-edge-cases`，修复轮 `fix/c-payment-date-point`、`fix/c-penalty-scope-wording`、`fix/c-probation-boundary-wording`
+基线：初次审计基于 `main` = `e5d4677`；2026-11-26 已把 `main` = `c14c33d`（含 A 的劳动样例 PR #10、CI 质量门禁 PR #11、合并后复核 PR #12）合并进四个分支，无冲突、未改写已发布历史，门禁三项全绿。
 性质：审计轮**只加测试与本清单，不改引擎行为**（任务书第 5 节：先报告实际失败用例与风险级别）；修复轮按「一个 Bug 一个小 PR」逐项处理，本清单同步标注状态。
 
 ## 0. 命令与数量
 
-| 轮次 | 改动文件 | 新增用例 | `npm run test` | build / lint |
+| 轮次 | 改动文件 | 新增用例 | `npm run test`（合并 `c14c33d` 后） | build / lint |
 | --- | --- | --- | --- | --- |
-| 审计 `test/c-employment-edge-cases` | 新增 `tests/engine/employment-adversarial.test.ts` 与本清单，引擎 0 行改动 | 52（43 反例行 + 3 结构不变量 + 6 缺陷锁定） | 21 文件 / **268 passed**（基线 216） | 通过 / 0 errors |
-| P0-1 `fix/c-payment-date-point` | `src/engine/extractor.ts`、`src/engine/evaluators/payment.ts`、`tests/engine/payment.test.ts`、审计集、本清单 | 10（5 日期点行为 + 5 引用一致性） | 21 文件 / **278 passed** | 通过 / 0 errors |
-| P0-2 `fix/c-penalty-scope-wording` | `src/engine/evaluators/employment.ts`（仅文案）、`tests/engine/employment.test.ts`、审计集、本清单 | 1 | 21 文件 / **279 passed** | 通过 / 0 errors |
-| P1-1+P1-2 `fix/c-probation-boundary-wording` | `src/engine/evaluators/employment.ts`（仅文案）、`tests/engine/employment.test.ts`、审计集、本清单 | 3 | 21 文件 / **282 passed** | 通过 / 0 errors |
+| 审计 `test/c-employment-edge-cases` | 新增 `tests/engine/employment-adversarial.test.ts` 与本清单，引擎 0 行改动 | 52（43 反例行 + 3 结构不变量 + 6 缺陷锁定） | 22 文件 / **288 passed** | 通过 / 0 errors |
+| P0-1 `fix/c-payment-date-point` | `src/engine/extractor.ts`、`src/engine/evaluators/payment.ts`、`tests/engine/payment.test.ts`、审计集、本清单 | 10（5 日期点行为 + 5 引用一致性） | 22 文件 / **298 passed** | 通过 / 0 errors |
+| P0-2 `fix/c-penalty-scope-wording` | `src/engine/evaluators/employment.ts`（仅文案）、`tests/engine/employment.test.ts`、审计集、本清单 | 1 | 22 文件 / **299 passed** | 通过 / 0 errors |
+| P1-1+P1-2 `fix/c-probation-boundary-wording` | `src/engine/evaluators/employment.ts`（仅文案）、`tests/engine/employment.test.ts`、审计集、本清单 | 3 | 22 文件 / **302 passed** | 通过 / 0 errors |
 
-`npm run build` 即 `tsc -b && vite build`，类型检查覆盖 `src` 与 `tests`；`npm run lint` 为 oxlint，三轮均 0 warnings / 0 errors。
+新 main 自身为 236 条（A 的样例与入口测试 +20）。`npm run build` 即 `tsc -b && vite build`，类型检查覆盖 `src` 与 `tests`；`npm run lint` 为 oxlint，四轮均 0 warnings / 0 errors。CI（`.github/workflows/ci.yml`，A-WAIT-01）跑的正是这三条命令。
+
+### 与 A 新增劳动样例的联合验收
+
+用 `loadEmploymentRulePack()` 直跑 A 在 PR #10 加入的两份样例，全部结论的 `quote` 都能从原文切回：
+
+| 样例 | 结果 |
+| --- | --- |
+| `sample-employment-clear-boundary.txt` | 7 条全 `pass`；R-EMP-006 理由已带「这只是与规则配置阈值的单项比较，不代表法律合规判断」，R-EMP-007 正确识别付款方向为用人单位→劳动者 |
+| `sample-employment-risk-review.txt` | R-EMP-004／005 `needs_review`（未可靠定位，不断言缺失），R-EMP-006 `hit`（9 个月 > 6），R-EMP-007 `hit` 且理由限定在「该句及其所在条款内」 |
+
+说明 P0-1／P0-2／P1 的改动与 A 的样例集一致，没有把演示样例写死进引擎。
 
 反例行数据里 `expect` 列是任务书口径的**保守预期**。已确认不达预期的行带 `bug` 编号，注册成「缺陷锁定」用例：它断言的是「当前输出与保守预期不一致」，所以门禁可过、缺陷有可复现证据，而一旦有人修好，这条会立刻转红，逼着摘掉 `bug` 标记，测试集与风险清单不会脱节。
 
