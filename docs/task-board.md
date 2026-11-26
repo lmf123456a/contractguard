@@ -51,9 +51,29 @@
 |---|---|
 | A-07 演示材料 | A |
 | 两次审查结果差异对比视图 | A/B |
+| B-P1-04 审查结果返回入口与规则变更提醒 | B（`src/App.tsx` 修改窗口已批准，见下节） |
 
 > B-01~B-06 四页面（PR #3）与 C-01~C-06（`feature/engine-v02`）已于 2026-11-23 合入 main，移出未开始列表。
 > A-06 集成测试与部署已于 2026-11-24 随 A-P0-03（216 项测试全绿）与 A-P0-04（公网地址 + 匿名访问实测）完成，移出未开始列表。
+
+## 跨目录修改窗口（负责人批准）
+
+`src/App.tsx` 由 A 建立、PR #3 之后退化为「顶栏 + 侧栏 + 页面编排」的外壳，AGENTS.md 的目录归属表没有把它划给任何一方，因此非 A 的改动需先取得窗口批准。本节是批准记录，也是 A 在同一时间不碰该文件的承诺。
+
+| 编号 | 申请人 | 批准 | 允许改动范围 | 状态 |
+|---|---|---|---|---|
+| B-P1-04 审查结果返回入口与规则变更提醒 | B（`n3xlz`） | 负责人 A，2026-11-26 | `src/App.tsx` **仅限**与「上次结果入口 / 场景切换清理 / 重审提醒」相关的编排代码（顶栏 `NAV_ITEMS`、`view` 与 `outcome` 的分支）；`src/pages/ResultPage.tsx`、`src/pages/RuleCenterPage.tsx` 按 B 任务书原范围 | 开放，B-P1-04 的 PR 合入 `main` 即关闭；需延长在本行追加日期 |
+
+**窗口内的约束**（沿用 AGENTS.md，不因批准而放宽）：不改 `src/types/contract.ts`（已冻结）、`OPEN_MODES` 语义、`src/app/`、`src/audit/`、`src/engine/`、`src/data/rules/`；不新增依赖；PR 描述里写明跨目录原因；合并前在最新 `main` 上 rebase 并跑 `npm run test && npm run build && npm run lint`。
+
+**A 的对等承诺**：窗口期内 A 不修改 `src/App.tsx`，A 的改动限于 `docs/`、`src/app/`、`src/audit/`、`tests/app|audit|data`。若 A 必须先动 `App.tsx`，会在上表追加日期并提前说明。
+
+**已核对的现状，B 不必重复实现**：
+
+- 「切换合同场景后清除旧结果」已由 `src/App.tsx:127-135` 的 `switchMode` 做到（清 `outcome` / `reviewedText` / `reviewError` 并回工作台），输入草稿仍按通道各自保留。
+- 「规则已变更需重新审查」已由 `src/App.tsx:118-121` 计算 `rulesChangedSinceReview`、`src/pages/ResultPage.tsx:82-91` 渲染提示；旧结果按审查时锁定的规则快照原样保留、不自动重算。
+- 因此 B-P1-04 的实际缺口是顶栏没有「查看上次审查结果」入口：从结果页点「规则中心」或「审查工作台」后 `outcome` 仍在，但结果页不可达，只能重新审查。请在有 `outcome` 时给出入口、无 `outcome` 时隐藏或禁用，并保持 `view === 'result' && outcome` 的现有回退。
+- 撞车提醒：`feature/b-sample-channel-filter` 同样改了 `src/App.tsx`（侧栏样例分组按通道过滤），与 B-P1-04 会碰同一文件；堆叠顺序由 B 决定，PR 描述里写明基于哪个分支即可。
 
 ## 已知限制（演示时必须如实说明）
 
