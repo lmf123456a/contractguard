@@ -106,7 +106,6 @@ function multiNodeDraft(rule: Rule, limit: number, nodes: PaymentNode[], rawText
 function verdictDraft(rule: Rule, limit: number, node: PaymentNode): DraftFinding {
   const base = {
     ruleId: rule.id,
-    severity: rule.severity,
     clauseId: node.clause.id,
     quote: node.term.quote,
     start: node.term.start,
@@ -116,6 +115,7 @@ function verdictDraft(rule: Rule, limit: number, node: PaymentNode): DraftFindin
     return {
       ...base,
       decision: 'hit',
+      severity: rule.severity,
       reason: `付款期限 ${node.term.days} 天超过内部规则上限 ${limit} 天。`,
       suggestion: `建议将付款期限调整至不超过 ${limit} 天，或按内部流程提交例外审批。`,
     };

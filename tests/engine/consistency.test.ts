@@ -99,3 +99,30 @@ describe('引擎输出与审计事件一致', () => {
     }
   });
 });
+
+/** pass 不带风险等级（required 线既有锁定约定），hit 带规则配置等级；两条线口径必须一致。 */
+describe('结论 severity 口径：pass 无等级、hit 随规则配置', () => {
+  const EMPLOYMENT = `第一条 试用期
+试用期 9 个月。
+
+第二条 劳动报酬
+月基本工资 6500 元，每月 15 日支付上月工资。
+
+第三条 违约责任
+乙方提前离职的，应向甲方支付违约金 20000 元。`;
+
+  it.each([
+    ['采购', CONTRACT, 'manufacturing_procurement', 'buyer'],
+    ['劳动', EMPLOYMENT, 'employment', 'employee'],
+  ] as const)('%s 线全结论符合口径', (_label, rawText, contractType, partySide) => {
+    const { result, rulePack } = runReview({ rawText, contractType, partySide });
+    expect(result.findings.some((f) => f.decision === 'pass')).toBe(true);
+    expect(result.findings.some((f) => f.decision === 'hit')).toBe(true);
+    for (const f of result.findings) {
+      if (f.decision === 'pass') expect(f.severity, f.ruleId).toBeUndefined();
+      if (f.decision === 'hit') {
+        expect(f.severity, f.ruleId).toBe(rulePack.rules.find((r) => r.id === f.ruleId)!.severity);
+      }
+    }
+  });
+});

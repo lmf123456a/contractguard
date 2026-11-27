@@ -115,7 +115,8 @@ function draft(
   return {
     ruleId: rule.id,
     decision,
-    severity: rule.severity,
+    // pass 不带风险等级：与 required 线既有约定一致，避免导出里「通过却标高风险」
+    ...(decision === 'pass' ? {} : { severity: rule.severity }),
     clauseId: clause.id,
     quote: span.quote,
     start: span.start,
