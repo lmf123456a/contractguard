@@ -31,7 +31,7 @@
 
 ## V0.4 集成验收与上线前收口（基线 main `2ae527d`）
 
-> 2026-11-25 进展：main 已前进到 `601c0d3`（PR #11 CI → `b654a65`、PR #10 劳动样例 → `601c0d3`）。状态区分——**已合并**：#10、#11；**已验收**：A-P0-01~04、A-P1-05（A 交付部分）、A-WAIT-01、A-QA-07；**待联调**：A-P1-05b（B 的工作台接线）、C 的三个口径确认与其分支开 PR；**待发布**：Qoder Sites 重发（缺陷 P1-C）。取证与缺陷清单见 [`docs/qa-post-merge-2026-11-25.md`](./qa-post-merge-2026-11-25.md)。
+> 2026-11-26 进展：main 已前进到 `c14c33d`（PR #12 复核记录与文档更正）。状态区分——**已合并**：#10、#11、#12；**已验收**：A-P0-01~04、A-P1-05（A 交付部分）、A-WAIT-01、A-QA-07、A-REL-08；**待联调**：A-P1-05b（B 的工作台接线，本次重发未包含）、C 的三个口径确认与其分支开 PR。取证与缺陷清单见 [`docs/qa-post-merge-2026-11-25.md`](./qa-post-merge-2026-11-25.md)。
 
 | 任务 | 主责 | 状态 | 证据 / 待办 |
 |---|---|---|---|
@@ -43,6 +43,7 @@
 | A-P1-05b 工作台样例列表按通道过滤 | B | Todo | **待联调（P1）**：`src/pages/WorkbenchPage.tsx:104-105` 仍是 `samples={isEmployment ? [] : contractSamples}` + 过期提示「劳动合同虚构样例将在审查引擎交付并验收后提供。」。实测后果：劳动模式下输入区没有任何样例、提示与事实矛盾；采购模式下平铺全 6 条（含 E/F）。因侧栏是 `hidden md:block`，**窄屏下劳动样例完全不可达**。数据层函数已在 main，改一行即可：`samples={samplesForContractType(mode)}` 并删除该 `samplesNote`。A 不代改 `src/pages/` |
 | A-WAIT-01 GitHub Actions 质量检查 | A | Done | PR #11 已合入 main（2026-11-25，`b654a65`）：`.github/workflows/ci.yml`，对 `main` 的 push 与 PR 触发，Node 24 + `npm ci`，test / build / lint 各自独立成步骤，`permissions: contents: read`，`timeout-minutes: 15` + concurrency。**三次运行全绿**：45637718277（PR，216 项）、45639487494（#11 合并 push）、45640273818（#10 合并 push，236 项）。注意 CI 晚于 PR #10 开出，GitHub 不给已存在的开放 PR 补跑，故 #10 的 Checks 为空，其证据取自合并后 main 的运行 |
 | A-QA-07 合并后集成复核 | A | Done | 2026-11-25，基线 `601c0d3`：`npm ci` / `test`（21 files, 236 passed, 2.14s）/ `build`（`index-BYu9Sira.js` 308.16 kB、`index-DnTt4mZ2.css` 24.80 kB）/ `lint`（55 files，0 警告 0 错误）全部实测通过；五项检查（通道隔离、规则包匹配、草稿隔离、原文定位、审计历史）在真实 DOM 上取证，含 localStorage 脱敏核验（记录 5,513 B、无 `rawText`、条款正文不入库、刷新后 6/6 条仍在）。**未发现 P0**；P1 四项（B 接线 ×2、站点待重发、C 口径未回）、P2 六项见 `docs/qa-post-merge-2026-11-25.md` 第 5 节。本轮只改文档，未动业务模块 |
+| A-REL-08 Qoder Sites 重发（缺陷 P1-C） | A | Done | 2026-11-26 负责人指示后执行：`npm ci && npm run build` 自 main `c14c33d`，产物 `index-BYu9Sira.js` 308,169 B（SHA-256 `24aaae76…865c57`）+ `index-DnTt4mZ2.css` 24,808 B；`webDirectory: "dist"`、`spa: false`、沿用原 projectId，actionId `da3662c1-87da-446c-b3c9-3b54b91d8ddb`，发布操作 `01a21600-2680-78e7-ba28-e8fdc7d7c736`，`published: true` / `committed: true` / `readiness: publication_completed`，访问仍为 `public`。**线上取证**：首页 200（57,527 B，引用新 JS+CSS）、JS 200 且 SHA-256 与本地 dist 一致、CSS 200、旧产物 `index-ByV4SieP.js` 404；浏览器实测侧栏 4/0/2 三分组、样例 F 自动切劳动通道 `pack-employment-v1 · 7/7`、命中 2 / 需复核 2 / 通过 3、无站外请求。**线上仍含 P1-A/P1-B**（工作台输入区未按通道过滤），演示需如实说明；线上 `index.html` 含托管侧注入的水印脚本，故其哈希与本地不同属预期 |
 
 ## 未开始
 
@@ -50,9 +51,29 @@
 |---|---|
 | A-07 演示材料 | A |
 | 两次审查结果差异对比视图 | A/B |
+| B-P1-04 审查结果返回入口与规则变更提醒 | B（`src/App.tsx` 修改窗口已批准，见下节） |
 
 > B-01~B-06 四页面（PR #3）与 C-01~C-06（`feature/engine-v02`）已于 2026-11-23 合入 main，移出未开始列表。
 > A-06 集成测试与部署已于 2026-11-24 随 A-P0-03（216 项测试全绿）与 A-P0-04（公网地址 + 匿名访问实测）完成，移出未开始列表。
+
+## 跨目录修改窗口（负责人批准）
+
+`src/App.tsx` 由 A 建立、PR #3 之后退化为「顶栏 + 侧栏 + 页面编排」的外壳，AGENTS.md 的目录归属表没有把它划给任何一方，因此非 A 的改动需先取得窗口批准。本节是批准记录，也是 A 在同一时间不碰该文件的承诺。
+
+| 编号 | 申请人 | 批准 | 允许改动范围 | 状态 |
+|---|---|---|---|---|
+| B-P1-04 审查结果返回入口与规则变更提醒 | B（`n3xlz`） | 负责人 A，2026-11-26 | `src/App.tsx` **仅限**与「上次结果入口 / 场景切换清理 / 重审提醒」相关的编排代码（顶栏 `NAV_ITEMS`、`view` 与 `outcome` 的分支）；`src/pages/ResultPage.tsx`、`src/pages/RuleCenterPage.tsx` 按 B 任务书原范围 | 开放，B-P1-04 的 PR 合入 `main` 即关闭；需延长在本行追加日期 |
+
+**窗口内的约束**（沿用 AGENTS.md，不因批准而放宽）：不改 `src/types/contract.ts`（已冻结）、`OPEN_MODES` 语义、`src/app/`、`src/audit/`、`src/engine/`、`src/data/rules/`；不新增依赖；PR 描述里写明跨目录原因；合并前在最新 `main` 上 rebase 并跑 `npm run test && npm run build && npm run lint`。
+
+**A 的对等承诺**：窗口期内 A 不修改 `src/App.tsx`，A 的改动限于 `docs/`、`src/app/`、`src/audit/`、`tests/app|audit|data`。若 A 必须先动 `App.tsx`，会在上表追加日期并提前说明。
+
+**已核对的现状，B 不必重复实现**：
+
+- 「切换合同场景后清除旧结果」已由 `src/App.tsx:127-135` 的 `switchMode` 做到（清 `outcome` / `reviewedText` / `reviewError` 并回工作台），输入草稿仍按通道各自保留。
+- 「规则已变更需重新审查」已由 `src/App.tsx:118-121` 计算 `rulesChangedSinceReview`、`src/pages/ResultPage.tsx:82-91` 渲染提示；旧结果按审查时锁定的规则快照原样保留、不自动重算。
+- 因此 B-P1-04 的实际缺口是顶栏没有「查看上次审查结果」入口：从结果页点「规则中心」或「审查工作台」后 `outcome` 仍在，但结果页不可达，只能重新审查。请在有 `outcome` 时给出入口、无 `outcome` 时隐藏或禁用，并保持 `view === 'result' && outcome` 的现有回退。
+- 撞车提醒：`feature/b-sample-channel-filter` 同样改了 `src/App.tsx`（侧栏样例分组按通道过滤），与 B-P1-04 会碰同一文件；堆叠顺序由 B 决定，PR 描述里写明基于哪个分支即可。
 
 ## 已知限制（演示时必须如实说明）
 
@@ -65,3 +86,4 @@
 - 审计历史存于本机 localStorage（键 `contractguard.audit.v1`，上限 50 条），不保存完整合同原文、不同步云端；换电脑或无痕模式看不到历史。
 - 导出 JSON 的 SHA-256 摘要只能证明「导出后文件未被改动」，不是法律意义上的可信存证，也不防导出前的伪造。摘要范围为整条记录（含事件与规则包快照），**不含外层导出时间戳 `exportedAt`**。
 - 站点已切为公网可访问：任何拿到链接的人都能打开页面。审查文本只在浏览器本地处理、不上传服务器，服务器侧也不保存历史记录；对外分享时仍应提醒使用者粘贴前隐去姓名、证号等个人信息。
+- 托管侧会在线上页面注入一个站点水印角标（可点击隐藏、不写持久存储，刷新后重现），因此线上 `index.html` 比本地构建大约 57 kB、哈希与本地不同；这是托管平台行为，不是应用代码，演示时可提前说明。
