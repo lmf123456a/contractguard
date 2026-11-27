@@ -2,10 +2,13 @@
  *  复杂排版（表格、文本框、页眉页脚）可能丢失或顺序变化，调用方必须提示人工检查。 */
 
 export const MAX_DOCX_BYTES = 5 * 1024 * 1024;
+/** 解压体积上限：防 ZIP 炸弹——压缩后 ≤5MB 不代表解压后安全。 */
+export const MAX_DOCX_UNCOMPRESSED_BYTES = 20 * 1024 * 1024;
 
 interface ZipEntry {
   name: string;
   method: number;
+  uncompressedSize: number;
   data: Uint8Array;
 }
 
@@ -13,10 +16,15 @@ interface ZipEntry {
 export async function extractDocxText(bytes: Uint8Array): Promise<string> {
   const entry = readZipEntries(bytes).find((e) => e.name === 'word/document.xml');
   if (!entry) throw new Error('未找到 word/document.xml：这不是有效的 DOCX 文档（旧版 .doc 不支持）');
+  if (entry.uncompressedSize > MAX_DOCX_UNCOMPRESSED_BYTES) throw decompressTooLarge();
   const xml = entry.method === 0 ? decodeUtf8(entry.data) : decodeUtf8(await inflateRaw(entry.data));
   const text = xmlToPlainText(xml);
   if (!text) throw new Error('文档中没有可提取的正文文本');
   return text;
+}
+
+function decompressTooLarge(): Error {
+  return new Error(`解压后正文超过 ${MAX_DOCX_UNCOMPRESSED_BYTES / 1024 / 1024}MB 上限：文件可能异常，已中止解析`);
 }
 
 function decodeUtf8(bytes: Uint8Array): string {
@@ -47,6 +55,7 @@ function readZipEntries(buf: Uint8Array): ZipEntry[] {
     }
     const method = dv.getUint16(pos + 10, true);
     const compSize = dv.getUint32(pos + 20, true);
+    const uncompressedSize = dv.getUint32(pos + 24, true);
     const nameLen = dv.getUint16(pos + 28, true);
     const extraLen = dv.getUint16(pos + 30, true);
     const commentLen = dv.getUint16(pos + 32, true);
@@ -58,7 +67,7 @@ function readZipEntries(buf: Uint8Array): ZipEntry[] {
     }
     const dataStart = localOffset + 30 + dv.getUint16(localOffset + 26, true) + dv.getUint16(localOffset + 28, true);
     if (dataStart + compSize > buf.length) throw new Error('文件结构异常：数据超出文件边界');
-    if (name === 'word/document.xml') entries.push({ name, method, data: buf.subarray(dataStart, dataStart + compSize) });
+    if (name === 'word/document.xml') entries.push({ name, method, uncompressedSize, data: buf.subarray(dataStart, dataStart + compSize) });
     pos += 46 + nameLen + extraLen + commentLen;
   }
   if (!entries.length) throw new Error('未找到 word/document.xml：这不是有效的 DOCX 文档（旧版 .doc 不支持）');
@@ -67,7 +76,27 @@ function readZipEntries(buf: Uint8Array): ZipEntry[] {
 
 async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  // 声明的解压大小可以造假，流式读取时按实际上限硬截断
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_DOCX_UNCOMPRESSED_BYTES) {
+      reader.cancel().catch(() => undefined);
+      throw decompressTooLarge();
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let p = 0;
+  for (const c of chunks) {
+    out.set(c, p);
+    p += c.byteLength;
+  }
+  return out;
 }
 
 const TOKEN_RE = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab(?:\s[^>]*?)?\/?>|<w:br(?:\s[^>]*?)?\/?>|<w:noBreakHyphen\s*\/?>/g;
