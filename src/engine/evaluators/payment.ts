@@ -5,8 +5,18 @@ export type DraftFinding = Omit<Finding, 'id'>;
 
 const PAYMENT_HINT = /付款|支付|结算|价款/;
 
-/** 句子边界：限定词只在同一句内查找，另一句里的「违约」不能污染本句期限判定。 */
-const SENTENCE_EDGE = /[。；;\r\n]/;
+/** 句子边界：限定词只在同一句内查找，另一句里的「违约」不能污染本句期限判定。
+ *  单个 LF 不算句界：DOCX 的 w:br 软换行与段内换行都是单个 LF，「约」被切到上一行时
+ *  仍须看得见，否则落虚假通过；空行（连续换行）与 CR 才是段落硬边界。 */
+const HARD_EDGE = /[。；;\r]/;
+const PARA_BREAK = /\n[ \t]*\n/y;
+
+function edgeAt(text: string, i: number): boolean {
+  if (HARD_EDGE.test(text[i])) return true;
+  if (text[i] !== '\n') return false;
+  PARA_BREAK.lastIndex = i;
+  return PARA_BREAK.test(text);
+}
 
 /**
  * 含糊期限的判据必须比「出现约字」更严格：`违约`／`合约` 里的约是噪声，
@@ -30,9 +40,9 @@ interface PaymentNode {
 /** 取出包含该期限引用的整句，用于判断同一句里是否存在限定词。 */
 function sentenceOf(rawText: string, term: PaymentTerm): string {
   let from = term.start;
-  while (from > 0 && !SENTENCE_EDGE.test(rawText[from - 1])) from--;
+  while (from > 0 && !edgeAt(rawText, from - 1)) from--;
   let to = term.end;
-  while (to < rawText.length && !SENTENCE_EDGE.test(rawText[to])) to++;
+  while (to < rawText.length && !edgeAt(rawText, to)) to++;
   return rawText.slice(from, to);
 }
 
