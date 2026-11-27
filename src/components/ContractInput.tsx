@@ -1,4 +1,6 @@
+import { useRef, useState } from 'react';
 import type { ContractSample } from '../data/samples/samples';
+import { extractDocxText, MAX_DOCX_BYTES } from './docxExtract';
 
 interface Props {
   value: string;
@@ -17,9 +19,41 @@ function UploadIcon() {
   );
 }
 
-/** 合同文本粘贴上传区：虚线面板 + 样例一键填入 + 字数/清空 + 隐私提醒。样例均为虚构。 */
+/** 合同文本输入区：DOCX 本地导入 + 粘贴 + 样例一键填入 + 字数/清空 + 隐私提醒。样例均为虚构。 */
 export function ContractInput({ value, onChange, samples, samplesNote }: Props) {
   const empty = value.trim().length === 0;
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [importInfo, setImportInfo] = useState<{ name: string; chars: number } | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportError(null);
+    setImportInfo(null);
+    if (!/\.docx$/i.test(file.name)) {
+      setImportError(`「${file.name}」不是 .docx：旧版 .doc、PDF、图片无法在浏览器本地解析。原草稿未被覆盖。`);
+      return;
+    }
+    if (file.size > MAX_DOCX_BYTES) {
+      setImportError(`文件超过 ${MAX_DOCX_BYTES / 1024 / 1024}MB 上限，请精简后重试。原草稿未被覆盖。`);
+      return;
+    }
+    setImporting(true);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const text = await extractDocxText(bytes);
+      onChange(text);
+      setImportInfo({ name: file.name, chars: text.length });
+    } catch (err) {
+      setImportError(`${err instanceof Error ? err.message : String(err)}。原草稿未被覆盖。`);
+    } finally {
+      setImporting(false);
+    }
+  }
+
   return (
     <section className="rounded-xl border border-dashed border-slate-300 bg-white p-5 sm:p-6">
       <div className="text-center">
@@ -27,9 +61,42 @@ export function ContractInput({ value, onChange, samples, samplesNote }: Props) 
           <UploadIcon />
         </span>
         <p className="mt-3 text-sm text-slate-700">
-          将合同文本粘贴到下方，或<span className="text-blue-600">选择虚构样例</span>
+          导入 DOCX 或<span className="text-blue-600">粘贴合同文本</span>，也可<span className="text-blue-600">选择虚构样例</span>
         </p>
-        <p className="mt-1 text-xs text-slate-500">仅支持文本粘贴 · 正文只在浏览器本地处理，不上传服务器</p>
+        <p className="mt-1 text-xs text-slate-500">支持 DOCX 导入与文本粘贴 · 正文只在浏览器本地处理，不上传服务器</p>
+      </div>
+
+      <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-wait"
+            disabled={importing}
+            onClick={() => fileRef.current?.click()}
+          >
+            {importing ? '正在本地解析…' : '选择 DOCX 文件'}
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            className="sr-only"
+            aria-label="选择 DOCX 文件，仅在浏览器本地解析"
+            onChange={handleFile}
+          />
+          <span className="text-xs text-slate-500">仅 .docx · 最大 {MAX_DOCX_BYTES / 1024 / 1024}MB · 本地解析不上传，结果为可编辑纯文本</span>
+        </div>
+        {importInfo && (
+          <p role="status" className="mt-2 text-xs text-emerald-700">
+            已导入「{importInfo.name}」，提取 {importInfo.chars} 字。表格、文本框、页眉页脚等复杂排版可能丢失或顺序变化，
+            请检查提取文本；审查以此纯文本为准，不保留 Word 版式与页码。
+          </p>
+        )}
+        {importError && (
+          <p role="alert" className="mt-2 text-xs text-red-700">
+            {importError}
+          </p>
+        )}
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -39,7 +106,11 @@ export function ContractInput({ value, onChange, samples, samplesNote }: Props) 
           type="button"
           className="rounded border border-slate-300 px-2 py-1 text-xs hover:border-red-400 hover:text-red-600 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400"
           disabled={value.length === 0}
-          onClick={() => onChange('')}
+          onClick={() => {
+            onChange('');
+            setImportInfo(null);
+            setImportError(null);
+          }}
         >
           清空
         </button>
