@@ -215,6 +215,17 @@ export default function App() {
                 <span className="sm:hidden">{item.short}</span>
               </button>
             ))}
+            {outcome !== null && view !== 'result' && (
+              <button
+                type="button"
+                className="shrink-0 whitespace-nowrap rounded-md border border-blue-200 px-3 py-1.5 text-sm text-blue-600 transition-colors hover:bg-blue-50"
+                title="返回上一次审查结果；若规则已变化会提示重新审查"
+                onClick={() => setView('result')}
+              >
+                <span className="hidden sm:inline">查看上次审查结果</span>
+                <span className="sm:hidden">上次结果</span>
+              </button>
+            )}
           </nav>
           <span className="ml-auto hidden shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-500 sm:inline-flex">
             浏览器本地处理 · 不上传
