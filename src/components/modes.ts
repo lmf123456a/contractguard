@@ -1,5 +1,6 @@
 import type { ContractType, PartySide } from '../types/contract';
 import { assertReviewModeSupported } from '../data/rules/rules';
+import { sampleGroupContractType, sampleGroups, type SampleGroup } from '../data/samples/samples';
 
 export interface ModeInfo {
   contractType: ContractType;
@@ -52,4 +53,9 @@ export function isModeOpen(contractType: ContractType, partySide: PartySide): bo
 /** 开始审查的前置条件：模式已开放且输入非空白。 */
 export function canStartReview(contractType: ContractType, partySide: PartySide, rawText: string): boolean {
   return isModeOpen(contractType, partySide) && rawText.trim().length > 0;
+}
+
+/** 侧栏样例目录按当前模式过滤；分组→模式映射唯一依据 A 的 sampleGroupContractType，不另造逻辑。 */
+export function sampleGroupsForMode(mode: ContractType): SampleGroup[] {
+  return sampleGroups.filter((g) => sampleGroupContractType[g] === mode);
 }

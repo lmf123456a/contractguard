@@ -7,7 +7,6 @@ import {
   contractSamples,
   contractTypeLabel,
   sampleGroupLabel,
-  sampleGroups,
   type SampleGroup,
 } from './data/samples/samples';
 import { listReviewRecords, isLegacyRecord } from './audit/history';
@@ -16,7 +15,7 @@ import { WorkbenchPage } from './pages/WorkbenchPage';
 import { ResultPage } from './pages/ResultPage';
 import { RuleCenterPage } from './pages/RuleCenterPage';
 import { AuditHistoryPage } from './pages/AuditHistoryPage';
-import { modeInfo } from './components/modes';
+import { modeInfo, sampleGroupsForMode } from './components/modes';
 
 // B 正式入口外壳：顶栏 + 全局左侧栏 + 主内容区；页面实现在 src/pages/。
 type View = 'workbench' | 'result' | 'rules' | 'audit';
@@ -226,7 +225,7 @@ export default function App() {
       <div className="flex flex-1">
         <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white p-3 md:block" aria-label="样例与最近记录">
           <p className="px-2 pb-1 pt-2 text-xs font-medium text-slate-500">合同样例</p>
-          {sampleGroups.map((group) => {
+          {sampleGroupsForMode(mode).map((group) => {
             const items = contractSamples.filter((s) => s.group === group);
             const isCollapsed = collapsedGroups.includes(group);
             return (
