@@ -1,4 +1,5 @@
 import type { Finding, ReviewInput, ReviewResult } from '../types/contract';
+import { contractTypeLabel, partySideLabel } from '../data/samples/samples';
 import { isNumberedClause, parseContract } from './parser';
 import { evaluatePaymentDays, type DraftFinding } from './evaluators/payment';
 import { evaluateRequiredClause } from './evaluators/required';
@@ -13,7 +14,18 @@ export function reviewContract(input: ReviewInput): ReviewResult {
   const numbered = clauses.filter(isNumberedClause);
   const drafts: DraftFinding[] = [];
 
-  if (!rawText.trim()) {
+  // 入口层（runReview）已对场景不一致抛错；纯函数直调同样不能拿别场景的规则包出结论，
+  // 这里降级为占位复核而不是抛错，保持「只返回数据」的契约。
+  if (rulePack.contractType !== input.contractType || rulePack.partySide !== input.partySide) {
+    drafts.push({
+      ruleId: '-',
+      decision: 'needs_review',
+      reason:
+        `规则包 ${rulePack.id} v${rulePack.version} 面向「${contractTypeLabel[rulePack.contractType]}·${partySideLabel[rulePack.partySide]}」，` +
+        `与本次审查场景「${contractTypeLabel[input.contractType]}·${partySideLabel[input.partySide]}」不一致，引擎未执行任何规则。`,
+      suggestion: '请改用与本次场景匹配的规则包后重跑；本条不代表合同已通过审查。',
+    });
+  } else if (!rawText.trim()) {
     drafts.push({
       ruleId: '-',
       decision: 'needs_review',
