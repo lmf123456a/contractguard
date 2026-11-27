@@ -31,7 +31,11 @@
 
 ## V0.4 集成验收与上线前收口（基线 main `2ae527d`）
 
-> 2026-11-26 进展：main 已前进到 `c14c33d`（PR #12 复核记录与文档更正）。状态区分——**已合并**：#10、#11、#12；**已验收**：A-P0-01~04、A-P1-05（A 交付部分）、A-WAIT-01、A-QA-07、A-REL-08；**待联调**：A-P1-05b（B 的工作台接线，本次重发未包含）、C 的三个口径确认与其分支开 PR。取证与缺陷清单见 [`docs/qa-post-merge-2026-11-25.md`](./qa-post-merge-2026-11-25.md)。
+> 2026-11-27 进展：main 已前进到 `e94def6`，**PR #13~#27 全部按依赖顺序以 merge commit 合入**（A 的文档 #13、C 的引擎链 #14~#23、B 的功能与修复 #24~#27，顺序为 #13→14→15 / #16→17 / #18~21 / #22→23 / #27→24→25→26）。
+>
+> **质量基线（合并后 main 实测）**：`npm run test` 24 个文件 337 项通过；`npm run build` 产物 `index-BNKLrr6E.js` 315,624 B + `index-C6uEaWZM.css` 24,993 B；`npm run lint` 59 文件 0 警告 0 错误。四批 + B 批每批合并后均重跑三件套，均未出现冲突、测试失败或业务逻辑异常；CI run 45998423893（#27）、45998492487（#24）、45999436257（#25）、45999491275（#26）全绿。
+>
+> **缺陷收口**：P1-A、P1-B 关闭（PR #26 工作台样例按通道过滤并删除过期提示，390px 下劳动样例不再不可达）；P1-D 关闭（C 三个口径经 #14~#23 链条确认并合入）；P2-F 收口为「口径决策」——`pass` 不再携带 `severity`，通过项本就不该有等级。新增非阻塞项见本文末「已知限制」。**未做**：本轮按负责人指示未重新部署，线上仍是 2026-11-26 的 `c14c33d`，不含 #13~#27（即不含 DOCX 导入、样例通道过滤、审计筛选修复）；B-P1-04 的 `src/App.tsx` 修改窗口保持开放，A 本轮未动该文件。取证与逐项证据见下表各行为主，前序取证见 [`docs/qa-post-merge-2026-11-25.md`](./qa-post-merge-2026-11-25.md)。
 
 | 任务 | 主责 | 状态 | 证据 / 待办 |
 |---|---|---|---|
@@ -40,10 +44,15 @@
 | A-P0-03 审计接口兼容与历史回归 | A | Done | PR #7 已合入 main（2026-11-24，`f15fc19`，未改 `src/audit/` 实现）；调用方全部为复数 `records`，无单数旧形状回退；`tests/audit/v04-compat.test.ts` 6 项（形状锁定、摘要覆盖 record 全字段但不覆盖外层 `exportedAt`、跨模式混合历史不串线、旧/新/劳动三种历史并存、51→50 内容级上限）；合并后 216 项测试 + build + lint 通过。提案文档 `docs/types-proposal-audit-record.md` 的旧单数签名已加校正说明 |
 | A-P0-04 公开部署与匿名访问验证 | A | Done | 2026-11-24：Qoder Sites 发布最新 main（actionId `904b6257…`，published:true，产物 `index-ByV4SieP.js`，`index.html` SHA-256 `446e961e…4e061a`）并把访问模式切为 **`public`**（`auth_integration_status: not_required`）。匿名验证：`curl` 首页 **200**（57,527 B）、JS 资源 **200**（303,943 B）；线上实测采购样例 A 命中1/需复核1/通过4、劳动合同 `pack-employment-v1` 7 项（试用期 9 个月与违约金 20000 命中、工时/社保需复核）、保存后刷新历史仍在且条款已脱敏、「导出选中 JSON → 校验最近导出」得「校验通过：1 条记录的 SHA-256 摘要与内容一致」、fetch/xhr/websocket 请求数 0（无后端）。地址与复现步骤见 README「部署」。**局限**：移动端未用真机验证（仅有 40/48/80rem 响应式断点作部分证据）；截图因内置浏览器面板隐藏不可用，证据为匿名 curl 输出 + DOM 文本 + localStorage，未附截图。 |
 | A-P1-05 劳动合同演示样例（A 交付部分） | A | Done | PR #10 已合入 main（2026-11-25，`601c0d3`）：两份明确标注虚构的劳动样例 E（边界清晰）/ F（命中 + 人工复核），`samples.ts` 加 `employment_personal` 分组与 `samplesForContractType()`；落点收敛为 `sampleContractType()` + `src/app/sampleIntake.ts`（修掉侧栏写死采购通道的缺陷，`tests/app/sample-intake.test.ts` 4 项回归，写死即红已验证）；`tests/data/samples.test.ts` +12 项（含全 6 份样例 `Finding.quote === rawText.slice(start,end)` 不变量）。**验收证据**：合并后 main 的 CI run 45640273818 → 236 项通过；浏览器实测点击样例 F → 自动切劳动模式、`pack-employment-v1 · 7/7`、命中 2/需复核 2/通过 3，两个 `<mark>` 真实偏移 264 / 405 且 `slice(offset, offset+len) === quote`（命中的是第一条正文，不是「设计意图」里同样出现「9 个月」的诱饵句，位置 136）；采购通道只有 `R-PAY/ACC/DEL/BRE/WAR`，无 `R-EMP-*`。逐条预期见 `docs/demo-employment-samples.md`，完整取证见 `docs/qa-post-merge-2026-11-25.md` |
-| A-P1-05b 工作台样例列表按通道过滤 | B | Todo | **待联调（P1）**：`src/pages/WorkbenchPage.tsx:104-105` 仍是 `samples={isEmployment ? [] : contractSamples}` + 过期提示「劳动合同虚构样例将在审查引擎交付并验收后提供。」。实测后果：劳动模式下输入区没有任何样例、提示与事实矛盾；采购模式下平铺全 6 条（含 E/F）。因侧栏是 `hidden md:block`，**窄屏下劳动样例完全不可达**。数据层函数已在 main，改一行即可：`samples={samplesForContractType(mode)}` 并删除该 `samplesNote`。A 不代改 `src/pages/` |
+| A-P1-05b 工作台样例列表按通道过滤 | B | Done | **已合入 main（PR #26，`e94def6`，2026-11-27）**：`src/pages/WorkbenchPage.tsx:104` 改为 `samples={samplesForContractType(mode)}`（数据层函数复用 A 在 PR #10 交付的版本）并删除过期提示「劳动合同虚构样例将在审查引擎交付并验收后提供。」；`src/App.tsx` 侧栏同步改为 `sampleGroupsForMode(mode).map(...)`（2 行，见「跨目录修改窗口」节的范围说明）。**P1-A / P1-B 同时关闭**，验收证据（390×844 同源 iframe，`display:none` 的侧栏参与判定）：采购通道样例 chips 只有 A~D、劳动通道只有 E~F；侧栏在 390px 下确实 `display:none`，但输入区已按通道给出样例 → 窄屏劳动样例不再不可达；草稿隔离实测（劳动框 0 字符 vs 采购框 640 字符，互不覆盖）；合并后 337 项测试 + build + lint 全绿 |
 | A-WAIT-01 GitHub Actions 质量检查 | A | Done | PR #11 已合入 main（2026-11-25，`b654a65`）：`.github/workflows/ci.yml`，对 `main` 的 push 与 PR 触发，Node 24 + `npm ci`，test / build / lint 各自独立成步骤，`permissions: contents: read`，`timeout-minutes: 15` + concurrency。**三次运行全绿**：45637718277（PR，216 项）、45639487494（#11 合并 push）、45640273818（#10 合并 push，236 项）。注意 CI 晚于 PR #10 开出，GitHub 不给已存在的开放 PR 补跑，故 #10 的 Checks 为空，其证据取自合并后 main 的运行 |
 | A-QA-07 合并后集成复核 | A | Done | 2026-11-25，基线 `601c0d3`：`npm ci` / `test`（21 files, 236 passed, 2.14s）/ `build`（`index-BYu9Sira.js` 308.16 kB、`index-DnTt4mZ2.css` 24.80 kB）/ `lint`（55 files，0 警告 0 错误）全部实测通过；五项检查（通道隔离、规则包匹配、草稿隔离、原文定位、审计历史）在真实 DOM 上取证，含 localStorage 脱敏核验（记录 5,513 B、无 `rawText`、条款正文不入库、刷新后 6/6 条仍在）。**未发现 P0**；P1 四项（B 接线 ×2、站点待重发、C 口径未回）、P2 六项见 `docs/qa-post-merge-2026-11-25.md` 第 5 节。本轮只改文档，未动业务模块 |
 | A-REL-08 Qoder Sites 重发（缺陷 P1-C） | A | Done | 2026-11-26 负责人指示后执行：`npm ci && npm run build` 自 main `c14c33d`，产物 `index-BYu9Sira.js` 308,169 B（SHA-256 `24aaae76…865c57`）+ `index-DnTt4mZ2.css` 24,808 B；`webDirectory: "dist"`、`spa: false`、沿用原 projectId，actionId `da3662c1-87da-446c-b3c9-3b54b91d8ddb`，发布操作 `01a21600-2680-78e7-ba28-e8fdc7d7c736`，`published: true` / `committed: true` / `readiness: publication_completed`，访问仍为 `public`。**线上取证**：首页 200（57,527 B，引用新 JS+CSS）、JS 200 且 SHA-256 与本地 dist 一致、CSS 200、旧产物 `index-ByV4SieP.js` 404；浏览器实测侧栏 4/0/2 三分组、样例 F 自动切劳动通道 `pack-employment-v1 · 7/7`、命中 2 / 需复核 2 / 通过 3、无站外请求。**线上仍含 P1-A/P1-B**（工作台输入区未按通道过滤），演示需如实说明；线上 `index.html` 含托管侧注入的水印脚本，故其哈希与本地不同属预期 |
+| B-P0-02 浏览器本地 DOCX 导入 | B | Done | **已合入 main（PR #24，`81df74c`，2026-11-27）**：新增 `src/components/docxExtract.ts`（113 行，零新依赖：`localStorage` 式的 store 方法读取 + `DecompressionStream('deflate-raw')` 手解 ZIP，只取 `word/document.xml`）与 `ContractInput.tsx` 的导入 UI。**A 的验收（异常处理 + 本地隐私）**：`MAX_DOCX_BYTES = 5 MB` 上限、非 `.docx`/超限/损坏各有中文提示；实测「假 DOCX（非 ZIP）」「中央目录损坏」「本地文件头损坏」「数据超出文件边界」「空正文」五类失败路径均只提示、**不调用 `onChange`**，草稿里的哨兵字符串原样保留；`handleFile` 首行 `e.target.value=''` 可重复选同一文件；导入中按钮禁用；提示用 `role="status"` / `role="alert"`。**隐私**：新增代码内无 `fetch`/`XMLHttpRequest`/`WebSocket`/`navigator.sendBeacon`/`eval`，实时会话 144/144 网络请求全部指向 `localhost:5173`，站外请求 0。**与 C 引擎的兼容性（详见 A-QA-09）**：6 份样例转成 DOCX 后走真实导入链路，判定与直接粘贴逐条一致、`Finding.quote === rawText.slice(start,end)` 不变量成立；表格与 run 拆分的纯文本化无损；实体（`&amp;` 等）解码正确 |
+| B-P1-03 首页输入层次重排 | B | Done | **已合入 main（PR #25，`d6ff160`，2026-11-27）**：`ContractInput.tsx` 输入区顺序改为 **DOCX 导入 → 粘贴正文 → 「体验虚构样例」（默认折叠，带 `aria-expanded`）**，把虚构样例与真实合同在视觉上分层，避免用户误把演示文本当自己的合同。合并后 336 项测试 + build + lint 全绿；390px 下无横向溢出 |
+| B-P0-01 审计历史「全通过」筛选误判空结果 | B | Done | **已合入 main（PR #27，`7cfb464`，2026-11-27）**：`src/components/auditView.ts` 的 `matchRiskProfile` 由「无命中且无需复核即算 clean」改为 `counts.hit === 0 && counts.needsReview === 0 && counts.pass > 0`，空 findings 的失败/占位记录不再混入「全通过」；`src/pages/AuditHistoryPage.tsx` 对 `hit+needsReview+pass === 0` 的记录渲染「未形成有效审查结论」。**实测**：审计页筛选计数「全部 9 / 全通过 1 / 含命中 5 / 含需复核 7」，其中「全通过 1」确为真实全通过记录，占位记录显示为未形成结论而非通过 |
+| C-V0.4 引擎收口链（反例基线 + 8 项修复） | C | Done | **已合入 main（PR #14~#23，merge commit `a9791fc`→`9339b4c`，2026-11-27 分三批合并）**：#14 劳动反例审计基线（43 反例 + `docs/c-v04-audit-risk-list.md`）、#15 C-P0-1 付款日期点误判账期（`DATE_POINT`/`datePoint` + 引用收窄）、#16 C-P0-2 违约金理由限定句/条款范围、#17 C-P1-1/2 试用期边界与未核对项文案、#18 C-P0-3 场景守卫、#19 C-P0-4 零规则守卫、#20 E/F 口径矩阵锁定、#21 `pass` 统一不带 `severity`（= 缺陷 P2-F 的口径决策）、#22 DOCX 输出形态兼容锁定（与 B 联调）、#23 C-P1-4 软换行切断限定词（`HARD_EDGE=/[。；;\r]/`、`PARA_BREAK`）。**A 的回归结论：六份虚构样例在合并前后逐条判定零回归**（唯一预期差异是 `pass` 不再带 `severity`）；`#18`/`#19` 的占位守卫把「场景不符 5 条判定 → 1 条占位 `needs_review`」「零启用规则 0 条 → 1 条占位」，**不做成假通过**，符合 AGENTS.md 的 `needs_review` 原则 |
+| A-QA-09 V0.4 二批集成复核（PR #13~#27） | A | Done | 2026-11-27，基线 `e94def6`：分四批（#13~15 / #16~17 / #18~21 / #22~23）+ B 批（#27→24→25→26）以 merge commit 合入，每批后重跑 `npm run test && npm run build && npm run lint`，**无冲突、无测试失败、无业务逻辑异常**。终态 24 文件 / 337 项通过、`index-BNKLrr6E.js` 315,624 B、CSS 24,993 B、lint 59 文件 0/0。B 的总差异 `9339b4c..e94def6` 共 10 文件 +402/−43，落在 `src/components/`、`src/pages/`、`tests/ui/` 与 `src/App.tsx` 的 5 行，未触碰 `src/types/`、`src/engine/`、`src/audit/`、`src/data/`、`package.json`、`.github/`。五项重点检查（DOCX 异常与隐私、DOCX×引擎兼容、样例分类与草稿隔离、审计筛选与统计、390px 可用性）取证见上面各 B 行与本节引言。**新发现（非阻塞）**：DOCX 解压后体积无上限（zip-bomb，归 B）；条款编号只认「第X条」/`1.1`，真实排版 DOCX 会落到「未形成有效审查结论」（归 C/A，演示需说明）；`ContractInput` 的 `samplesNote` 属性已无调用方（归 B）；#26 顺带改了 `src/App.tsx` 侧栏 2 行（范围说明见「跨目录修改窗口」） |
 
 ## 未开始
 
@@ -70,14 +79,14 @@
 
 **已核对的现状，B 不必重复实现**：
 
-- 「切换合同场景后清除旧结果」已由 `src/App.tsx:127-135` 的 `switchMode` 做到（清 `outcome` / `reviewedText` / `reviewError` 并回工作台），输入草稿仍按通道各自保留。
-- 「规则已变更需重新审查」已由 `src/App.tsx:118-121` 计算 `rulesChangedSinceReview`、`src/pages/ResultPage.tsx:82-91` 渲染提示；旧结果按审查时锁定的规则快照原样保留、不自动重算。
+- 「切换合同场景后清除旧结果」已由 `src/App.tsx:126-134` 的 `switchMode` 做到（清 `outcome` / `reviewedText` / `reviewError` 并回工作台），输入草稿仍按通道各自保留。
+- 「规则已变更需重新审查」已由 `src/App.tsx:117-120` 计算 `rulesChangedSinceReview`、`src/pages/ResultPage.tsx:82-91` 渲染提示；旧结果按审查时锁定的规则快照原样保留、不自动重算。
 - 因此 B-P1-04 的实际缺口是顶栏没有「查看上次审查结果」入口：从结果页点「规则中心」或「审查工作台」后 `outcome` 仍在，但结果页不可达，只能重新审查。请在有 `outcome` 时给出入口、无 `outcome` 时隐藏或禁用，并保持 `view === 'result' && outcome` 的现有回退。
-- 撞车提醒：`feature/b-sample-channel-filter` 同样改了 `src/App.tsx`（侧栏样例分组按通道过滤），与 B-P1-04 会碰同一文件；堆叠顺序由 B 决定，PR 描述里写明基于哪个分支即可。
+- 撞车提醒已落地：`feature/b-sample-channel-filter`（PR #26）于 2026-11-27 合入 main，同样改了 `src/App.tsx`——侧栏样例分组由 `sampleGroups.map(...)` 换成 `sampleGroupsForMode(mode).map(...)`（`src/App.tsx` 的 import 增删 2 行 + `:228` 的渲染 1 行，该文件净 +2/−3）。**过程记录（不追责，仅留痕）**：当时批准的范围写的是「仅限上次结果入口 / 场景切换清理 / 重审提醒」，#26 这两行不在字面范围内，但改动最小、与 B-P1-04 无功能重叠、且是修 P1-A/P1-B 的必要接线，A 验收通过未要求回退。**对 B-P1-04 的影响**：`switchMode` 从 `:127-135` 平移到 `:126-134`、`rulesChangedSinceReview` 从 `:118-121` 到 `:117-120`、`<aside>` 从 `:227` 到 `:226`，B 请在最新 `main`（`e94def6`）上 rebase 后重新定位行号；窗口本身仍开放，范围不变。
 
 ## 已知限制（演示时必须如实说明）
 
-- 条款切分只认「第X条」「1.1」式行首编号，其他排版返回 `needs_review`。
+- 条款切分只认「第X条」「1.1」式行首编号（`src/engine/parser.ts:19-20` 的 `HEADING_RE`），其他排版返回 `needs_review`。**2026-11-27 与 DOCX 导入的实际后果**：真实合同常见的「一、」「（一）」「1、」编号在 `HEADING_RE` 里不认，若整篇一个编号都不匹配，`src/engine/reviewer.ts:35` 的 `numbered.length === 0` 守卫会产出一条 `ruleId: '-'` 的占位 `needs_review`，界面显示「未形成有效审查结论」——**不会假装通过**，但演示用 DOCX 必须带「第X条」式编号，否则拿不到逐条结果。
 - 期限数字只认阿拉伯数字，「柒拾伍日」这类中文数字暂不识别。
 - 「工作日」与「自然日」不换算，工作日口径直接转人工复核。
 - 必备条款检查是关键词形式检查，命中只说明「文中有相关表述」，不代表条款完整合法。
@@ -87,3 +96,7 @@
 - 导出 JSON 的 SHA-256 摘要只能证明「导出后文件未被改动」，不是法律意义上的可信存证，也不防导出前的伪造。摘要范围为整条记录（含事件与规则包快照），**不含外层导出时间戳 `exportedAt`**。
 - 站点已切为公网可访问：任何拿到链接的人都能打开页面。审查文本只在浏览器本地处理、不上传服务器，服务器侧也不保存历史记录；对外分享时仍应提醒使用者粘贴前隐去姓名、证号等个人信息。
 - 托管侧会在线上页面注入一个站点水印角标（可点击隐藏、不写持久存储，刷新后重现），因此线上 `index.html` 比本地构建大约 57 kB、哈希与本地不同；这是托管平台行为，不是应用代码，演示时可提前说明。
+- DOCX 导入只在浏览器本地解析（`src/components/docxExtract.ts`，手解 ZIP + `DecompressionStream`，只读 `word/document.xml`），有 5 MB 文件上限，**但尚无「解压后体积」上限**：恶意构造的高压缩比 DOCX（zip-bomb）理论上可放大内存占用。演示与评审用途风险低，列入 B 的 P2 待办（建议加解压字节计数熔断）。
+- DOCX 纯文本化会丢掉 Word 里的排版语义（分栏、文本框、脚注、批注、修订痕迹、表格结构以外的对齐关系），提取出的正文顺序不保证与视觉阅读顺序完全一致；因此导入后界面要求用户**人工确认正文完整**再审查，审查结论仍以粘贴/导入的那段文本为准。
+- `src/components/ContractInput.tsx` 的 `samplesNote` 属性在 PR #26 删除过期提示后已无调用方传入，属实际无效的死属性（P2，归 B）：下次改动该组件时可一并清掉，勿在演示前单独为此开 PR。
+- 本轮（#13~#27）**未重新部署**，线上仍是 `c14c33d` 的构建，缺 DOCX 导入、样例通道过滤、审计筛选修复三项。若要用这些功能演示，需负责人指示后单独重发；重发前的三件套与线上取证流程按 A-P0-04 / A-REL-08 的做法执行。
