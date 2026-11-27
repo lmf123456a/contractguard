@@ -18,8 +18,8 @@ const VAGUE_DEADLINE =
 /** 条款正文之外还引用附件时，实际账期可能写在附件的付款计划表里，正文不足以单独判定。 */
 const ATTACHMENT_REF = /附件|附录|附表|付款计划表/;
 
-/** 需要人工复核的三类口径问题，都不做换算或推断。 */
-type Blocker = 'working_day' | 'attachment' | 'vague';
+/** 需要人工复核的四类口径问题，都不做换算或推断。 */
+type Blocker = 'working_day' | 'attachment' | 'vague' | 'date_point';
 
 interface PaymentNode {
   clause: Clause;
@@ -37,6 +37,7 @@ function sentenceOf(rawText: string, term: PaymentTerm): string {
 }
 
 function blockerOf(term: PaymentTerm, clause: Clause, rawText: string): Blocker | null {
+  if (term.datePoint) return 'date_point';
   if (term.unit === 'working_day') return 'working_day';
   if (ATTACHMENT_REF.test(clause.text)) return 'attachment';
   return VAGUE_DEADLINE.test(sentenceOf(rawText, term)) ? 'vague' : null;
@@ -53,6 +54,13 @@ function blockedDraft(rule: Rule, limit: number, node: PaymentNode, rawText: str
     start: node.term.start,
     end: node.term.end,
   };
+  if (node.blocker === 'date_point') {
+    return {
+      ...base,
+      reason: `「${node.term.quote}」是日历日期或固定发款日，不是账期长度，不能按 ${node.term.days} 天与内部上限 ${limit} 天比较。`,
+      suggestion: '请人工确认真实账期的起算日与天数，或把付款期限改写为明确的「N 日内」写法后重跑。',
+    };
+  }
   if (node.blocker === 'working_day') {
     return {
       ...base,

@@ -104,14 +104,14 @@ const rows: readonly Row[] = [
     case: '采购规则包遇到劳动合同文本',
     text: `虚构劳动合同\n\n第三条 劳动报酬\n甲方于每月 15 日支付乙方工资 8000 元。`,
     expect: 'needs_review',
-    bug: 'P0-1',
   },
   {
     ruleId: 'R-PAY-001',
     pack: 'procurement',
     scenario: 'employment',
     case: '采购规则包被直调进劳动场景',
-    text: `虚构劳动合同\n\n第三条 劳动报酬\n甲方于每月 15 日支付乙方工资 8000 元。`,
+    // 用真实账期写法，避免与 P0-1 的日期点修复互相掩盖：这里考的是场景守卫本身
+    text: `虚构劳动合同\n\n第一条 报酬支付\n甲方于验收合格后 75 日内支付乙方报酬。`,
     expect: 'needs_review',
     bug: 'P0-3',
   },
