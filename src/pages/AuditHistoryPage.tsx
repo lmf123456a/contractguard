@@ -282,7 +282,9 @@ export function AuditHistoryPage({ onRecordsChanged, focusRecordId = null }: Pro
                   {!legacy && <span className="text-xs text-slate-500">{partySideLabel[r.result.partySide]}</span>}
                   <span className="text-xs text-slate-500">规则 v{r.rulePack.version}</span>
                   <span className="text-xs text-slate-500">
-                    命中 {counts.hit} · 复核 {counts.needsReview} · 通过 {counts.pass}
+                    {counts.hit + counts.needsReview + counts.pass === 0
+                      ? '未形成有效审查结论'
+                      : `命中 ${counts.hit} · 复核 ${counts.needsReview} · 通过 ${counts.pass}`}
                   </span>
                   <div className="ml-auto flex gap-2">
                     <button

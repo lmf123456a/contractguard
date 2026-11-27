@@ -88,4 +88,16 @@ describe('B-04 审计历史视图纯函数', () => {
     applyRecordView(all, 'manufacturing_procurement', 'has_hit', '付款');
     expect(all).toEqual(before);
   });
+
+  it('B-P0-01：findings 为空不是「无风险」，clean 必须有真实通过项', () => {
+    const empty = mkRecord('rec-empty', []);
+    expect(matchRiskProfile(empty, 'clean')).toBe(false);
+    expect(matchRiskProfile(empty, 'has_hit')).toBe(false);
+    expect(matchRiskProfile(empty, 'has_review')).toBe(false);
+    expect(matchRiskProfile(empty, 'all')).toBe(true);
+    const passOnly = mkRecord('rec-pass', ['pass']);
+    expect(matchRiskProfile(passOnly, 'clean')).toBe(true);
+    expect(applyRecordView([clean, passOnly, empty], 'all', 'clean', '')).toEqual([clean, passOnly]);
+    expect(applyRecordView([clean, passOnly, empty], 'all', 'all', '')).toHaveLength(3);
+  });
 });
