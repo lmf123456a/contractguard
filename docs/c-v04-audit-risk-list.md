@@ -3,7 +3,7 @@
 作者：C（引擎与规则负责人）
 日期：2026-11-24
 分支：审计轮 `test/c-employment-edge-cases`，修复轮 `fix/c-payment-date-point`、`fix/c-penalty-scope-wording`、`fix/c-probation-boundary-wording`
-基线：初次审计基于 `main` = `e5d4677`；2026-11-26 已把 `main` = `c14c33d`（含 A 的劳动样例 PR #10、CI 质量门禁 PR #11、合并后复核 PR #12）合并进四个分支，无冲突、未改写已发布历史，门禁三项全绿。
+基线：初次审计基于 `main` = `e5d4677`；2026-11-26 已把 `main` = `c14c33d`（含 A 的劳动样例 PR #10、CI 质量门禁 PR #11、合并后复核 PR #12）合并进审计与三个修复分支，两个引擎防护分支（`fix/c-engine-scenario-guard`、`fix/c-engine-zero-rule-guard`）叠在其后、同样含 `c14c33d`；无冲突、未改写已发布历史，门禁三项全绿。
 性质：审计轮**只加测试与本清单，不改引擎行为**（任务书第 5 节：先报告实际失败用例与风险级别）；修复轮按「一个 Bug 一个小 PR」逐项处理，本清单同步标注状态。
 
 ## 0. 命令与数量
@@ -15,6 +15,7 @@
 | P0-2 `fix/c-penalty-scope-wording` | `src/engine/evaluators/employment.ts`（仅文案）、`tests/engine/employment.test.ts`、审计集、本清单 | 1 | 22 文件 / **299 passed** | 通过 / 0 errors |
 | P1-1+P1-2 `fix/c-probation-boundary-wording` | `src/engine/evaluators/employment.ts`（仅文案）、`tests/engine/employment.test.ts`、审计集、本清单 | 3 | 22 文件 / **302 passed** | 通过 / 0 errors |
 | P0-3 `fix/c-engine-scenario-guard` | `src/engine/reviewer.ts`、审计集、本清单 | 5 | 22 文件 / **307 passed** | 通过 / 0 errors |
+| P0-4 `fix/c-engine-zero-rule-guard` | `src/engine/reviewer.ts`、审计集、本清单 | 2（另把 2 条缺陷锁定转正） | 22 文件 / **309 passed** | 通过 / 0 errors |
 
 新 main 自身为 236 条（A 的样例与入口测试 +20）。`npm run build` 即 `tsc -b && vite build`，类型检查覆盖 `src` 与 `tests`；`npm run lint` 为 oxlint，四轮均 0 warnings / 0 errors。CI（`.github/workflows/ci.yml`，A-WAIT-01）跑的正是这三条命令。
 
@@ -38,7 +39,7 @@
 | P0-1 | **P0 虚假通过** | 「甲方于每月 15 日支付乙方工资 8000 元。」／「甲方应于 3 月 15 日前支付货款」 | ~~`R-PAY-001` = `pass`「付款期限 15 天未超过内部规则上限 60 天。」+「无需处理。」~~ **已修复**，见 §2 | `needs_review` | C | 否 |
 | P0-2 | **P0 错误陈述** | 违约金在第一条、`培训服务期` 在第二条 | ~~`hit` 理由写「文中……**未见于**培训服务期或竞业限制语境」~~ **已修复**，见 §2 | 只声明本句／本条款范围 | C | 否 |
 | P0-3 | P1（现状等价 P0 的入口缺口） | 直调 `reviewContract`，采购规则包 + `contractType: 'employment'` | ~~照常产出采购结论~~ **已修复**，见 §2 | 拒绝或降级 | C | 否（按降级实现，A 入口抛错保留） |
-| P0-4 | P2（用户路径已被 A 封堵） | 空规则包／全部规则停用后直调引擎 | `findings: []` | 至少一条 `needs_review` | C | 是（A/B 计数读法） |
+| P0-4 | P2（用户路径已被 A 封堵） | 空规则包／全部规则停用后直调引擎 | ~~`findings: []`~~ **已修复**，见 §3 | 至少一条 `needs_review` | C | 否（占位沿用 `ruleId: '-'`，B 已有兜底读法） |
 | P1-1 | P1 错漏提示 | 「试用期 3 个月。」（上限 6） | ~~`pass` 理由只说「未超过内部规则上限」~~ **已修复**，见 §4 | 明确「不构成法律合规判断」 | C | 否 |
 | P1-2 | P1 错漏提示 | 同上 | ~~建议只提「试用期工资与录用条件」~~ **已修复**，见 §4 | 还应提示合同期限未被核对 | C | 否 |
 | P1-3 | P1 错漏提示 | 「乙方违约的，应支付违约金贰万元。」 | 走「无数额」分支（`needs_review`，理由正确） | 保持 `needs_review`，但理由宜指出中文数字未被读取 | C | 否 |
@@ -133,7 +134,7 @@ B 的读法已核对：`src/pages/ResultPage.tsx:42,172` 用 `ruleNames.get(f.ru
 
 ## 3. P0-4 零规则／全停用：兼容性分析（提交给 A、B）
 
-现状：`reviewContract` 对空 `rules` 或全停用返回 `findings: []`，不产出任何结论。
+现状（修复前基线，修复见本节末）：`reviewContract` 对空 `rules` 或全停用返回 `findings: []`，不产出任何结论。
 
 已核对的影响面：
 
@@ -146,6 +147,21 @@ B 的读法已核对：`src/pages/ResultPage.tsx:42,172` 用 `ruleNames.get(f.ru
 - B：规则中心／报告页对 `ruleId: '-'` 这类无规则归属结论的筛选与展示（我按不自行改 B 的筛选逻辑处理）。
 
 请 A、B 回复后再决定是否实施；本轮只登记。
+
+#### 修复记录（分支 `fix/c-engine-zero-rule-guard`）
+
+任务板把「完善底层引擎防护」列为 C 的 P0 后实施。上面第 2 点的兼容性核对结论不变：仓库里没有任何测试依赖「整包为空时引擎返回空 findings」，占位不破坏「单条规则停用即不产出该条结论」的约定——占位只针对**整包**无启用规则，部分停用照常只产出启用规则的结论（新增用例锁定）。
+
+改动只在 `src/engine/reviewer.ts`：有文本且有编号条款时，若 `rules.filter(r => r.enabled)` 为空，产出一条 `ruleId: '-'` 的 `needs_review` 占位，理由「规则包 … 没有启用任何规则，引擎未执行任何检查。」，不填位置。空文本／无结构两条既有占位优先级不变，零规则不重复堆占位（新增用例锁定空文本 + 空包仍只 1 条）。
+
+| 输入 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 有编号条款 + `rules: []` | `findings: []` | 1 条 `needs_review`，`ruleId: '-'` |
+| 有编号条款 + 全部 `enabled: false` | `findings: []` | 同上 |
+| 部分停用（仅 R-EMP-006 启用） | 只产出 R-EMP-006 | 不变，且无 `-` 占位 |
+| 空文本 + `rules: []` | 1 条「合同文本为空」占位 | 不变（不堆第二条） |
+
+读法影响按 §3 已核对的落地：A 的 `report` 事件把占位计入 `needsReview`（`src/app/reviewFlow.ts:107-110` 仍无 `passes` 字段，该字段归 A）；B 的 `ResultPage.tsx:42,172` 与 `FindingCard.tsx:46` 对未知 `ruleId` 有兜底，`'-'` 与空文本占位同形，不需要 B 改筛选。两条原「缺陷锁定 P0-4」用例已转正为上述行为断言。
 
 ## 4. P1 措辞：内部基线与法律合规的边界
 
@@ -176,7 +192,7 @@ suggestion: 本项只核对约定长度，试用期工资与录用条件仍需�
 
 ## 5. 已被反例证明有效的既有防护（无需改动）
 
-43 条反例里 41 条按保守预期通过（P0-1 修复后由 40 条增至 41 条），覆盖：
+43 条反例全部按保守预期通过（审计时 40 条，P0-1 修复后 41 条，P0-3 修复后 43 条；`rows[].bug` 标记已全部摘除），零规则两条原缺陷锁定在 §3 转正。覆盖：
 
 - 日期成分不当试用期时长（「试用期自 2026 年 3 月 1 日起至 2026 年 8 月 31 日止」→ `needs_review`）；
 - 含糊时长（「约 3 个月」「另行商定」「不超过 6 个月」「延长 3 个月」「指向公司制度」）→ `needs_review`；
@@ -189,14 +205,14 @@ suggestion: 本项只核对约定长度，试用期工资与录用条件仍需�
 - `Finding.quote === rawText.slice(start, end)` 对全部 43 行成立，无位置的结论也不带 `quote`；
 - 中文数字「六个月」可读，「贰万元」不被当成数额（保守落 `needs_review`）；
 - 劳动规则包遇到采购文本 → `needs_review`（主题线索不匹配，不假装通过）；
-- 未登记的 `kind` 落到 `reviewer.ts:47-53` 的显式降级分支，不悄悄复用别的执行器。
+- 未登记的 `kind` 落到 `reviewer.ts:69-75` 的显式降级分支，不悄悄复用别的执行器。
 
 ## 6. 建议的修复顺序（一个 Bug 一个小 PR）
 
 1. ~~**P0-1** 付款线日期点误判~~ **已完成**（`fix/c-payment-date-point`，含 P2-2 的日期引用收窄）；
 2. ~~**P0-2** 违约金命中理由限定范围~~ **已完成**（`fix/c-penalty-scope-wording`，纯文案）；
 3. ~~**P1-1 + P1-2** 试用期边界声明~~ **已完成**（`fix/c-probation-boundary-wording`，纯文案）；
-4. ~~**P0-3** 引擎场景守卫~~ **已完成**（`fix/c-engine-scenario-guard`，降级为占位复核）；**P0-4** 见下一分支；
+4. ~~**P0-3** 引擎场景守卫~~ **已完成**（`fix/c-engine-scenario-guard`，降级为占位复核）；~~**P0-4** 零规则占位~~ **已完成**（`fix/c-engine-zero-rule-guard`）；
 5. **P2-1**：`pass` 建议「无需处理。」待与 A/B 的报告文案口径一起定，不单独立项。
 
 每个 PR 附：允许改动文件、误判复现输入、修复前后 `reason`／`Decision` 对比、测试证据、剩余限制。摘掉 `rows[].bug` 标记与该行的「缺陷锁定」用例同 PR 完成。

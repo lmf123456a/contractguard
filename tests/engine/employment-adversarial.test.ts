@@ -283,30 +283,60 @@ describe('C-P0-03 直调引擎的场景守卫（P0-3 已修复）', () => {
   });
 });
 
-describe('C-P0-03 直调引擎的零规则防护（行为待与 A 对齐）', () => {
-  // 现有约定是「停用规则即不产生结论」，加占位提示会改动 A 的报告统计与 B 的筛选读法，
-  // 未达成一致性分析前只登记，不修：见 docs/c-v04-audit-risk-list.md 的 P0-4 与给 A 的问题。
-  it('缺陷锁定 P0-4｜规则包为空时 findings 为空，界面可读成全通过', () => {
+describe('C-P0-03 直调引擎的零规则防护（P0-4 已修复）', () => {
+  const TEXT = `虚构劳动合同\n\n第一条 试用期\n试用期 3 个月。`;
+
+  it('规则包为空时给占位复核，而不是可被读成全通过的空 findings', () => {
     const pack = { ...loadEmploymentRulePack(), rules: [] };
     const result = reviewContract({
-      rawText: `虚构劳动合同\n\n第一条 试用期\n试用期 3 个月。`,
+      rawText: TEXT,
       contractType: 'employment',
       partySide: 'employee',
       rulePack: pack,
     });
-    expect(result.findings).toHaveLength(0);
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0].ruleId).toBe('-');
+    expect(result.findings[0].decision).toBe('needs_review');
+    expect(result.findings[0].reason).toContain('没有启用任何规则');
+    expect(result.findings[0].start).toBeUndefined();
+    expect(result.findings[0].quote).toBeUndefined();
   });
 
-  it('缺陷锁定 P0-4｜全部规则停用时同样返回空 findings', () => {
+  it('全部规则停用时同样给占位复核', () => {
     const pack = loadEmploymentRulePack();
     pack.rules = pack.rules.map((r) => ({ ...r, enabled: false }));
     const result = reviewContract({
-      rawText: `虚构劳动合同\n\n第一条 试用期\n试用期 3 个月。`,
+      rawText: TEXT,
       contractType: 'employment',
       partySide: 'employee',
       rulePack: pack,
     });
-    expect(result.findings).toHaveLength(0);
+    expect(result.findings.map((f) => f.ruleId)).toEqual(['-']);
+    expect(result.findings[0].decision).toBe('needs_review');
+  });
+
+  it('部分停用仍遵守「停用规则不产生结论」，不额外堆占位', () => {
+    const pack = loadEmploymentRulePack();
+    pack.rules = pack.rules.map((r) => ({ ...r, enabled: r.id === 'R-EMP-006' }));
+    const result = reviewContract({
+      rawText: TEXT,
+      contractType: 'employment',
+      partySide: 'employee',
+      rulePack: pack,
+    });
+    expect(result.findings.map((f) => f.ruleId)).toEqual(['R-EMP-006']);
+  });
+
+  it('空文本优先提示文本问题，零规则不重复堆占位', () => {
+    const pack = { ...loadEmploymentRulePack(), rules: [] };
+    const result = reviewContract({
+      rawText: '   ',
+      contractType: 'employment',
+      partySide: 'employee',
+      rulePack: pack,
+    });
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0].reason).toContain('合同文本为空');
   });
 
   it('未登记的规则类型安全降级为人工复核', () => {
