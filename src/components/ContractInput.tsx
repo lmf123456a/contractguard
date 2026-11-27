@@ -19,13 +19,22 @@ function UploadIcon() {
   );
 }
 
-/** 合同文本输入区：DOCX 本地导入 + 粘贴 + 样例一键填入 + 字数/清空 + 隐私提醒。样例均为虚构。 */
+function ChevronIcon({ open }: { open: boolean }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden>
+      <path d="M6 3.5 10.5 8 6 12.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 合同文本输入区（B-P1-03 层次）：DOCX 导入 → 粘贴纯文本 → 虚构样例（默认折叠）。样例均为虚构。 */
 export function ContractInput({ value, onChange, samples, samplesNote }: Props) {
   const empty = value.trim().length === 0;
   const fileRef = useRef<HTMLInputElement>(null);
   const [importInfo, setImportInfo] = useState<{ name: string; chars: number } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [samplesOpen, setSamplesOpen] = useState(false);
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -100,7 +109,7 @@ export function ContractInput({ value, onChange, samples, samplesNote }: Props) 
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-slate-500">虚构样例（一键填入，仅演示）</span>
+        <span className="text-xs font-medium text-slate-500">粘贴纯文本</span>
         <span className="ml-auto text-xs text-slate-500">{value.length} 字</span>
         <button
           type="button"
@@ -116,40 +125,56 @@ export function ContractInput({ value, onChange, samples, samplesNote }: Props) 
         </button>
       </div>
 
-      {samples.length > 0 ? (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          {samples.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              title={s.purpose}
-              className={`rounded border px-2 py-1 text-xs ${
-                value === s.text ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-300 hover:border-blue-400'
-              }`}
-              onClick={() => onChange(s.text)}
-            >
-              {s.title}
-            </button>
-          ))}
-          {samples.filter((s) => value === s.text).map((s) => (
-            <span key={s.id} className="text-xs text-blue-600">
-              {s.purpose}
-            </span>
-          ))}
-        </div>
-      ) : (
-        samplesNote && <p className="mt-2 text-xs text-amber-600">{samplesNote}</p>
-      )}
-
       <textarea
-        className="mt-3 h-64 w-full rounded-md border border-slate-300 bg-slate-50 p-3 text-sm leading-6 focus:border-blue-500 focus:bg-white focus:outline-none"
+        className="mt-2 h-64 w-full rounded-md border border-slate-300 bg-slate-50 p-3 text-sm leading-6 focus:border-blue-500 focus:bg-white focus:outline-none"
         placeholder="在此粘贴合同文本（仅浏览器本地处理）。建议先隐去姓名、证件号码、账户等敏感信息。"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
 
       {empty && (
-        <p className="mt-2 text-xs text-slate-500">尚未输入合同文本：粘贴正文或选择虚构样例后才能开始审查。</p>
+        <p className="mt-2 text-xs text-slate-500">尚未输入合同文本：导入 DOCX、粘贴正文或展开虚构样例后才能开始审查。</p>
+      )}
+
+      {samples.length > 0 ? (
+        <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <button
+            type="button"
+            aria-expanded={samplesOpen}
+            className="flex w-full items-center gap-1.5 text-left text-sm text-slate-600 hover:text-blue-600"
+            onClick={() => setSamplesOpen((o) => !o)}
+          >
+            <span className="text-slate-500" aria-hidden>
+              <ChevronIcon open={samplesOpen} />
+            </span>
+            体验虚构样例
+            <span className="text-xs text-slate-500">（演示用虚构文本，非真实合同）</span>
+          </button>
+          {samplesOpen && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {samples.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  title={s.purpose}
+                  className={`rounded border px-2 py-1 text-xs ${
+                    value === s.text ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-300 hover:border-blue-400'
+                  }`}
+                  onClick={() => onChange(s.text)}
+                >
+                  {s.title}
+                </button>
+              ))}
+              {samples.filter((s) => value === s.text).map((s) => (
+                <span key={s.id} className="text-xs text-blue-600">
+                  {s.purpose}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        samplesNote && <p className="mt-3 text-xs text-amber-600">{samplesNote}</p>
       )}
       <p className="mt-2 text-xs text-slate-500">
         隐私提示：正文只在你的浏览器内解析，不调用第三方分析服务；演示请只使用虚构样例。
