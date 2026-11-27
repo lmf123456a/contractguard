@@ -233,8 +233,8 @@ export function evaluateProbationMonths(rule: Rule, clauses: Clause[], rawText: 
         clue,
         'hit',
         term,
-        `试用期 ${term.value} 个月超过内部规则上限 ${limit} 个月。`,
-        `建议与用人方协商将试用期调整至不超过 ${limit} 个月，并确认约定的起算日。`,
+        `试用期 ${term.value} 个月超过内部规则上限 ${limit} 个月；这只是与规则配置阈值的单项比较，不代表法律合规判断。`,
+        `建议与用人方协商将试用期调整至不超过 ${limit} 个月，并确认约定的起算日；合同期限、试用期工资与录用条件本项未核对，仍需人工复核。`,
       ),
     ];
   }
@@ -244,8 +244,8 @@ export function evaluateProbationMonths(rule: Rule, clauses: Clause[], rawText: 
       clue,
       'pass',
       term,
-      `试用期 ${term.value} 个月未超过内部规则上限 ${limit} 个月。`,
-      '本项只核对约定长度，试用期工资与录用条件仍需人工复核。',
+      `试用期 ${term.value} 个月未超过内部规则上限 ${limit} 个月；这只是与规则配置阈值的单项比较，不代表法律合规判断。`,
+      '本项未核对合同期限、试用期工资与录用条件，这些仍需人工复核。',
     ),
   ];
 }
