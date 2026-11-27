@@ -16,6 +16,7 @@
 | P1-1+P1-2 `fix/c-probation-boundary-wording` | `src/engine/evaluators/employment.ts`（仅文案）、`tests/engine/employment.test.ts`、审计集、本清单 | 3 | 22 文件 / **302 passed** | 通过 / 0 errors |
 | P0-3 `fix/c-engine-scenario-guard` | `src/engine/reviewer.ts`、审计集、本清单 | 5 | 22 文件 / **307 passed** | 通过 / 0 errors |
 | P0-4 `fix/c-engine-zero-rule-guard` | `src/engine/reviewer.ts`、审计集、本清单 | 2（另把 2 条缺陷锁定转正） | 22 文件 / **309 passed** | 通过 / 0 errors |
+| 口径确认 `test/c-sample-caliber-confirm` | `tests/engine/employment.test.ts`、本清单（引擎 0 行改动） | 5 | 22 文件 / **314 passed** | 通过 / 0 errors |
 
 新 main 自身为 236 条（A 的样例与入口测试 +20）。`npm run build` 即 `tsc -b && vite build`，类型检查覆盖 `src` 与 `tests`；`npm run lint` 为 oxlint，四轮均 0 warnings / 0 errors。CI（`.github/workflows/ci.yml`，A-WAIT-01）跑的正是这三条命令。
 
@@ -221,3 +222,14 @@ suggestion: 本项只核对约定长度，试用期工资与录用条件仍需�
 
 - 全部规则依据仍为 `internal_policy`，本清单与新增测试不引入任何法条编号或「根据《…》第 X 条」表述；第 3、4 节提到法定档位只为说明引擎**未覆盖**该判断，不作为结论依据。
 - 修复不以硬编码某份演示合同为目标：新增断言全部走规则包 + 场景参数，措辞类断言用范围词与限定词的正则约束，不锁死整句文案。
+
+## 8. 回复 A-P1-05：E/F 样例口径确认与解析登记复核
+
+作者：C · 日期：2026-11-26 · 分支 `test/c-sample-caliber-confirm`（门禁 22 文件 / 314 passed，build 通过，lint 0 errors）
+
+1. **6 个月等于上限判通过：确认**。语义是「不超过」（`value > limit` 才命中），即 `≤ 上限` 合格；这是规则包里可编辑的内部基线，不是法定档位。新增用例锁定「约定 3 个月、上限 3 个月 → pass」，样例 E 的 6 个月通过成立。
+2. **「向乙方加付赔偿金」判通过：确认**。R-EMP-007 认的是付款方向（用人单位→劳动者），不评价条款优劣；方向相反命中、主体不明转复核，均有反例锁定。不改成「出现金额就转人工」——那会让规则失去识别对劳动者设违约金的能力。
+3. **样例 F 缺工时/社保给 `needs_review`：确认**。与「不断言缺失」红线一致；理由用「可能缺失，也可能因写法不同未被识别」双可能措辞，建议请人工核查。新增用例锁定 `clauseId` 无定义 + 「未在文中可靠定位」。
+4. **解析登记复核：E=7 / F=5 成立**。独立数两份 txt 的行首编号（7 / 5），与 A 在 `tests/engine/parser.test.ts:252-253` 补的两行一致；偏移回切 it.each 全绿。
+5. **汇总矩阵锁定**：新增引擎级断言（E 命中 0／复核 0／通过 7；F 2／2／3，逐规则 decision 矩阵），结论由引擎实算，样例只是输入文本。
+6. **A 留给 C 的观察（required 的 pass 不写 severity）确认为口径不一致**：payment 与 employment 全分支都写 `severity: rule.severity`，仅 `required.ts` 的 pass 漏写；界面无影响（`FindingCard.tsx:43` 只在 hit 显示等级），但导出 JSON 口径不齐。按「一个 Bug 一个小 PR」另出 `fix/c-required-pass-severity`，不混进口径确认分支。

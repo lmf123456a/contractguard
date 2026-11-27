@@ -7,6 +7,7 @@ import {
   validateRulePack,
 } from '../../src/data/rules/rules';
 import type { ReviewResult, RulePack } from '../../src/types/contract';
+import { contractSamples } from '../../src/data/samples/samples';
 
 // 劳动合同样例只放在本模块测试内：src/data/samples 归属未定，B 的界面样例集不应被引擎改动牵连。
 const COMPLETE = `第一条 岗位与工作内容
@@ -157,6 +158,12 @@ describe('试用期长度检查', () => {
   it('阈值是可编辑的内部数字：同一文本改阈值即改结论', () => {
     expect(find(CLAUSE, 'R-EMP-006').decision).toBe('pass');
     expect(reviewOne(CLAUSE, 'R-EMP-006', withProbationLimit(2)).findings[0].decision).toBe('hit');
+  });
+
+  it('约定长度等于上限判通过：内部基线语义是「不超过」而非「小于」', () => {
+    const f = reviewOne(CLAUSE, 'R-EMP-006', withProbationLimit(3)).findings[0];
+    expect(f.decision).toBe('pass');
+    expect(f.reason).toContain('未超过内部规则上限 3 个月');
   });
 
   it('中文数字与全角数字按字面读出不算推断', () => {
@@ -366,5 +373,84 @@ describe('劳动合同必备条款检查', () => {
     expect(result.rulePackId).toBe('pack-employment-v1');
     expect(result.ruleVersion).toBe(1);
     expect(result.findings.map((f) => f.id)).toEqual(['F001', 'F002', 'F003', 'F004', 'F005', 'F006', 'F007']);
+  });
+});
+
+/**
+ * 回复 A-P1-05（docs/demo-employment-samples.md §2）的三个口径问题：
+ * 1) 等于上限判通过（「不超过」语义）；2) 付款方向为甲方→乙方时判通过，只认方向不评价优劣；
+ * 3) 未定位到工时/社保给 needs_review，不断言缺失。结论由引擎实算，不写死在引擎里。
+ */
+describe('E/F 劳动样例口径确认（C 复核）', () => {
+  const MATRIX: Record<string, Record<string, 'pass' | 'hit' | 'needs_review'>> = {
+    'sample-employment-clear-boundary': {
+      'R-EMP-001': 'pass',
+      'R-EMP-002': 'pass',
+      'R-EMP-003': 'pass',
+      'R-EMP-004': 'pass',
+      'R-EMP-005': 'pass',
+      'R-EMP-006': 'pass',
+      'R-EMP-007': 'pass',
+    },
+    'sample-employment-risk-review': {
+      'R-EMP-001': 'pass',
+      'R-EMP-002': 'pass',
+      'R-EMP-003': 'pass',
+      'R-EMP-004': 'needs_review',
+      'R-EMP-005': 'needs_review',
+      'R-EMP-006': 'hit',
+      'R-EMP-007': 'hit',
+    },
+  };
+
+  it.each(Object.keys(MATRIX))('%s 的七条结论与汇总计数符合口径', (id) => {
+    const sample = contractSamples.find((s) => s.id === id)!;
+    const result = reviewContract({
+      rawText: sample.text,
+      contractType: 'employment',
+      partySide: 'employee',
+      rulePack: loadEmploymentRulePack(),
+    });
+    for (const [ruleId, decision] of Object.entries(MATRIX[id])) {
+      const f = result.findings.find((x) => x.ruleId === ruleId);
+      expect(f, `${id} 缺少 ${ruleId}`).toBeDefined();
+      expect(f!.decision, `${id} ${ruleId}：${f!.reason}`).toBe(decision);
+    }
+    const count = (d: string) => result.findings.filter((f) => f.decision === d).length;
+    if (id === 'sample-employment-clear-boundary') {
+      expect([count('hit'), count('needs_review'), count('pass')]).toEqual([0, 0, 7]);
+    } else {
+      expect([count('hit'), count('needs_review'), count('pass')]).toEqual([2, 2, 3]);
+    }
+  });
+
+  it('样例 E 的违约金通过只认付款方向，不评价条款优劣', () => {
+    const sample = contractSamples.find((s) => s.id === 'sample-employment-clear-boundary')!;
+    const result = reviewContract({
+      rawText: sample.text,
+      contractType: 'employment',
+      partySide: 'employee',
+      rulePack: loadEmploymentRulePack(),
+    });
+    const f = result.findings.find((x) => x.ruleId === 'R-EMP-007')!;
+    expect(f.decision).toBe('pass');
+    expect(f.reason).toContain('付款方向');
+  });
+
+  it('样例 F 的工时/社保是未定位复核，不是断言缺失', () => {
+    const sample = contractSamples.find((s) => s.id === 'sample-employment-risk-review')!;
+    const result = reviewContract({
+      rawText: sample.text,
+      contractType: 'employment',
+      partySide: 'employee',
+      rulePack: loadEmploymentRulePack(),
+    });
+    for (const ruleId of ['R-EMP-004', 'R-EMP-005']) {
+      const f = result.findings.find((x) => x.ruleId === ruleId)!;
+      expect(f.decision).toBe('needs_review');
+      expect(f.clauseId).toBeUndefined();
+      expect(f.reason).toContain('未在文中可靠定位');
+      expect(f.suggestion).toContain('人工');
+    }
   });
 });
