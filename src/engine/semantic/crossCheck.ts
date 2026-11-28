@@ -163,11 +163,14 @@ export function evaluateSemanticCrossCheck(rule: Rule, clauses: Clause[], rawTex
   }
 
   if (rule.target === 'attachment_manifest') {
-    const refs = sentences.filter((s) => /详见附件|见附件|详见[^。；;\r\n]{0,8}(?:技术协议|规格书|清单|附表)|以附件[^。；;\r\n]{0,10}为准/.test(s.text));
+    // 「附件《质保卡》约定：…」是最常见的附件引用写法：正文把质保、验收等实质内容交给一份具名附件，
+    // 却没有任何地方列出附件清单。只认「详见附件」会让这类引用彻底看不见，附件与正文冲突时无从核对。
+    const REF_RE = /详见附件|见附件|详见[^。；;\r\n]{0,8}(?:技术协议|规格书|清单|附表)|以附件[^。；;\r\n]{0,10}为准|附件《[^》]{1,24}》|(?:按|依据)附件[^。；;\r\n]{0,12}(?:执行|约定)/;
+    const refs = sentences.filter((s) => REF_RE.test(s.text));
     const listSection = locateSections(sections, /附件清单|附件目录|附件列表|附：/, /附件/).map((s) => s.section);
     if (refs.length > 0 && listSection.length === 0) {
       const first = refs[0];
-      const index = first.text.search(/详见附件|见附件|详见|以附件/);
+      const index = first.text.search(/详见附件|见附件|详见|以附件|附件/);
       push(sliceOf(first, Math.max(index, 0), 6), {
         decision: 'needs_review',
         severity: 'medium',

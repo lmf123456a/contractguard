@@ -271,11 +271,19 @@ export function evaluateAttachmentManifest(ctx: Ctx, sections: Section[]): Draft
   for (const m of rawText.matchAll(/附件\s*([一二三四五六七八九十0-9０-９]{1,3})/g)) {
     if (m[1]) referenced.add(m[1]);
   }
+  // 「附件《质保卡》约定：…」把质保、验收等实质内容交给了一份具名附件。只数「附件一／附件 1」
+  // 会把它报成「未识别到任何附件引用」，正文与附件之间的口径冲突就无从核对。
+  for (const m of rawText.matchAll(/附件《([^》\n]{1,24})》/g)) {
+    if (m[1]) referenced.add(`《${m[1]}》`);
+  }
   const listSection = sections.find((s) => /附件清单|附件目录|附：|附件列表/.test(s.text));
   const listed = new Set<string>();
   if (listSection) {
     for (const m of listSection.text.matchAll(/附件\s*([一二三四五六七八九十0-9０-９]{1,3})/g)) {
       if (m[1]) listed.add(m[1]);
+    }
+    for (const m of listSection.text.matchAll(/附件《([^》\n]{1,24})》/g)) {
+      if (m[1]) listed.add(`《${m[1]}》`);
     }
   }
 
@@ -328,7 +336,7 @@ export function evaluateAttachmentManifest(ctx: Ctx, sections: Section[]): Draft
       decision: 'pass',
       source: 'logic',
       riskCategory: 'suggestion',
-      reason: `正文引用的 ${referenced.size} 个附件均出现在附件清单中，编号一致。`,
+      reason: `正文引用的 ${referenced.size} 个附件均出现在附件清单中，引用与清单一致。`,
       suggestion: '无需处理。仍建议核对附件版本与签署日期是否与正文一致。',
     },
   ];

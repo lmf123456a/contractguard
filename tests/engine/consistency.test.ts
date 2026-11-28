@@ -150,3 +150,31 @@ describe('结论 severity 口径：pass 无等级、hit 随规则配置', () => 
     }
   });
 });
+
+describe('具名附件引用同样计入附件核对', () => {
+  const NAMED = `${CONTRACT}
+
+第六条 附件约定
+附件《质保卡》约定：本合同项下设备质保期为 6 个月，自交付之日起计算。`;
+
+  it('「附件《质保卡》约定」不再报成未识别到附件引用', () => {
+    const { result } = runReview({ rawText: NAMED, partySide: 'buyer' });
+    const att = result.findings.find((f) => f.ruleId === 'R-ATT-012')!;
+    expect(att.reason).not.toContain('未识别到任何附件引用');
+    expect(att.reason).toContain('质保卡');
+    // 具名附件没有清单段落时只能说「无法确认是否随合同签署」，不得断言附件不存在
+    expect(att.decision).toBe('needs_review');
+    expect(att.suggestion).toContain('附件清单');
+  });
+
+  it('附件在清单中同名出现时按一致处理', () => {
+    const withManifest = `${NAMED}
+
+第七条 附件清单
+附件《质保卡》（2026 年 3 月版）`;
+    const { result } = runReview({ rawText: withManifest, partySide: 'buyer' });
+    const att = result.findings.find((f) => f.ruleId === 'R-ATT-012')!;
+    expect(att.decision).toBe('pass');
+    expect(att.reason).toContain('均出现在附件清单');
+  });
+});
