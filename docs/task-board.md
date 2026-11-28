@@ -36,6 +36,12 @@
 > **质量基线（合并后 main 实测）**：`npm run test` 24 个文件 337 项通过；`npm run build` 产物 `index-BNKLrr6E.js` 315,624 B + `index-C6uEaWZM.css` 24,993 B；`npm run lint` 59 文件 0 警告 0 错误。四批 + B 批每批合并后均重跑三件套，均未出现冲突、测试失败或业务逻辑异常；CI run 45998423893（#27）、45998492487（#24）、45999436257（#25）、45999491275（#26）全绿。
 >
 > **缺陷收口**：P1-A、P1-B 关闭（PR #26 工作台样例按通道过滤并删除过期提示，390px 下劳动样例不再不可达）；P1-D 关闭（C 三个口径经 #14~#23 链条确认并合入）；P2-F 收口为「口径决策」——`pass` 不再携带 `severity`，通过项本就不该有等级。新增非阻塞项见本文末「已知限制」。**未做**：本轮按负责人指示未重新部署，线上仍是 2026-11-26 的 `c14c33d`，不含 #13~#27（即不含 DOCX 导入、样例通道过滤、审计筛选修复）；B-P1-04 的 `src/App.tsx` 修改窗口保持开放，A 本轮未动该文件。取证与逐项证据见下表各行为主，前序取证见 [`docs/qa-post-merge-2026-11-25.md`](./qa-post-merge-2026-11-25.md)。
+>
+> 2026-11-27 晚补记：负责人指示后已重新部署，线上产物更新为 `index-BNKLrr6E.js`（构建自 `4fdb6a4`，含 DOCX 导入、样例通道过滤、审计筛选修复），线上字节 SHA-256 与本地 dist 一致、旧产物 404、公网地址实测劳动通道端到端通过。
+>
+> 2026-11-28 进展：main 已前进到 `c127737`，**PR #29（B-P1-04 顶栏「查看上次审查结果」入口）与 #30（DOCX 解压体积上限）以 merge commit 依次合入**（`61075df` → `c127737`）。**质量基线**：`npm run test` 24 个文件 **339 项**通过（#30 新增 2 项 ZIP 炸弹防护用例）、`npm run build` 产物 `index-CaZc5Xeu.js` 316.47 kB + `index-BFcQahi7.css` 25.07 kB、`npm run lint` 59 文件 0 警告 0 错误；合并后 main 的 CI run 46091619128（#29）、46091670097（#30）全绿。**B-P1-04 完成 → `src/App.tsx` 修改窗口关闭**（见「跨目录修改窗口」节）。本轮按指示**不部署**：线上仍是 `4fdb6a4` 的 `index-BNKLrr6E.js`，不含 #29/#30。
+>
+> 2026-11-28 晚补记（最终验收）：已在 `c127737` 上完成 **V0.4 最终联合验收**（八个方向逐项实测，无 P0/P1，见 A-QA-11 与 [`docs/release-v04-final-acceptance.md`](./release-v04-final-acceptance.md)），**功能冻结**（A-FREEZE-01），并按负责人指示**重新部署**：线上产物更新为 `index-CaZc5Xeu.js` + `index-BFcQahi7.css`，字节 SHA-256 与本地 dist 一致、上一版产物 404、线上实测 #24/#25/#26/#29 均已生效（A-REL-09）。上一段的「不部署」只描述 #29/#30 合并当轮，现已过时。
 
 | 任务 | 主责 | 状态 | 证据 / 待办 |
 |---|---|---|---|
@@ -52,7 +58,13 @@
 | B-P1-03 首页输入层次重排 | B | Done | **已合入 main（PR #25，`d6ff160`，2026-11-27）**：`ContractInput.tsx` 输入区顺序改为 **DOCX 导入 → 粘贴正文 → 「体验虚构样例」（默认折叠，带 `aria-expanded`）**，把虚构样例与真实合同在视觉上分层，避免用户误把演示文本当自己的合同。合并后 336 项测试 + build + lint 全绿；390px 下无横向溢出 |
 | B-P0-01 审计历史「全通过」筛选误判空结果 | B | Done | **已合入 main（PR #27，`7cfb464`，2026-11-27）**：`src/components/auditView.ts` 的 `matchRiskProfile` 由「无命中且无需复核即算 clean」改为 `counts.hit === 0 && counts.needsReview === 0 && counts.pass > 0`，空 findings 的失败/占位记录不再混入「全通过」；`src/pages/AuditHistoryPage.tsx` 对 `hit+needsReview+pass === 0` 的记录渲染「未形成有效审查结论」。**实测**：审计页筛选计数「全部 9 / 全通过 1 / 含命中 5 / 含需复核 7」，其中「全通过 1」确为真实全通过记录，占位记录显示为未形成结论而非通过 |
 | C-V0.4 引擎收口链（反例基线 + 8 项修复） | C | Done | **已合入 main（PR #14~#23，merge commit `a9791fc`→`9339b4c`，2026-11-27 分三批合并）**：#14 劳动反例审计基线（43 反例 + `docs/c-v04-audit-risk-list.md`）、#15 C-P0-1 付款日期点误判账期（`DATE_POINT`/`datePoint` + 引用收窄）、#16 C-P0-2 违约金理由限定句/条款范围、#17 C-P1-1/2 试用期边界与未核对项文案、#18 C-P0-3 场景守卫、#19 C-P0-4 零规则守卫、#20 E/F 口径矩阵锁定、#21 `pass` 统一不带 `severity`（= 缺陷 P2-F 的口径决策）、#22 DOCX 输出形态兼容锁定（与 B 联调）、#23 C-P1-4 软换行切断限定词（`HARD_EDGE=/[。；;\r]/`、`PARA_BREAK`）。**A 的回归结论：六份虚构样例在合并前后逐条判定零回归**（唯一预期差异是 `pass` 不再带 `severity`）；`#18`/`#19` 的占位守卫把「场景不符 5 条判定 → 1 条占位 `needs_review`」「零启用规则 0 条 → 1 条占位」，**不做成假通过**，符合 AGENTS.md 的 `needs_review` 原则 |
-| A-QA-09 V0.4 二批集成复核（PR #13~#27） | A | Done | 2026-11-27，基线 `e94def6`：分四批（#13~15 / #16~17 / #18~21 / #22~23）+ B 批（#27→24→25→26）以 merge commit 合入，每批后重跑 `npm run test && npm run build && npm run lint`，**无冲突、无测试失败、无业务逻辑异常**。终态 24 文件 / 337 项通过、`index-BNKLrr6E.js` 315,624 B、CSS 24,993 B、lint 59 文件 0/0。B 的总差异 `9339b4c..e94def6` 共 10 文件 +402/−43，落在 `src/components/`、`src/pages/`、`tests/ui/` 与 `src/App.tsx` 的 5 行，未触碰 `src/types/`、`src/engine/`、`src/audit/`、`src/data/`、`package.json`、`.github/`。五项重点检查（DOCX 异常与隐私、DOCX×引擎兼容、样例分类与草稿隔离、审计筛选与统计、390px 可用性）取证见上面各 B 行与本节引言。**新发现（非阻塞）**：DOCX 解压后体积无上限（zip-bomb，归 B）；条款编号只认「第X条」/`1.1`，真实排版 DOCX 会落到「未形成有效审查结论」（归 C/A，演示需说明）；`ContractInput` 的 `samplesNote` 属性已无调用方（归 B）；#26 顺带改了 `src/App.tsx` 侧栏 2 行（范围说明见「跨目录修改窗口」） |
+| A-QA-09 V0.4 二批集成复核（PR #13~#27） | A | Done | 2026-11-27，基线 `e94def6`：分四批（#13~15 / #16~17 / #18~21 / #22~23）+ B 批（#27→24→25→26）以 merge commit 合入，每批后重跑 `npm run test && npm run build && npm run lint`，**无冲突、无测试失败、无业务逻辑异常**。终态 24 文件 / 337 项通过、`index-BNKLrr6E.js` 315,624 B、CSS 24,993 B、lint 59 文件 0/0。B 的总差异 `9339b4c..e94def6` 共 10 文件 +402/−43，落在 `src/components/`、`src/pages/`、`tests/ui/` 与 `src/App.tsx` 的 5 行，未触碰 `src/types/`、`src/engine/`、`src/audit/`、`src/data/`、`package.json`、`.github/`。五项重点检查（DOCX 异常与隐私、DOCX×引擎兼容、样例分类与草稿隔离、审计筛选与统计、390px 可用性）取证见上面各 B 行与本节引言。**新发现（非阻塞）**：DOCX 解压后体积无上限（zip-bomb，归 B）——**已于 2026-11-28 由 PR #30 修复**；条款编号只认「第X条」/`1.1`，真实排版 DOCX 会落到「未形成有效审查结论」（归 C/A，演示需说明）；`ContractInput` 的 `samplesNote` 属性已无调用方（归 B）；#26 顺带改了 `src/App.tsx` 侧栏 2 行（范围说明见「跨目录修改窗口」） |
+| B-P1-04 顶栏「查看上次审查结果」入口 | B | Done | **已合入 main（PR #29，merge `61075df`，2026-11-28）**：`src/App.tsx` 顶栏 `nav` 内在 `NAV_ITEMS.map` 之后新增 11 行按钮，条件 `outcome !== null && view !== 'result'`，点击 `setView('result')`，`<640px` 显示短标签「上次结果」，带 `title` 说明与规则变更横幅的配合关系。**范围核对：完全落在批准窗口内**（仅顶栏 `NAV_ITEMS` 与 `view`/`outcome` 分支），未改 `src/types/`、`OPEN_MODES`、`src/app/`、`src/audit/`、`src/engine/`、`src/data/rules/`，无新依赖，`:307` 的 `view === 'result' && outcome` 回退原样保留。**功能实测（本地 dev，真实 DOM）**：无 outcome 时入口不渲染；审查后在结果页隐藏、在工作台/审计历史显示；点击回到同一份结果（`<mark>` 仍是「7 个工作日内支付」「75 日内付款」）；切换合同场景后 `outcome` 被清、入口消失。**遗留**：该按钮无自动化用例覆盖（#29 未带测试，UI 行为仅靠本轮手工取证） |
+| B-P0-02b DOCX 解压体积上限（ZIP 炸弹防护） | B | Done | **已合入 main（PR #30，merge `c127737`，2026-11-28）**：`src/components/docxExtract.ts` 新增 `MAX_DOCX_UNCOMPRESSED_BYTES = 20MB` 并导出；`ZipEntry` 增记中央目录偏移 +24 的 `uncompressedSize`，声明超限即早拒；`inflateRaw` 由 `Response.arrayBuffer()` 整包缓冲改为 `reader.read()` 流式累计，实际解压量超限即 `reader.cancel()` 并抛错——**声明造假也拦得住**。`tests/ui/docxExtract.test.ts` +2 用例（声明 30MB 直拒、声明 1000B 实际 21MB 流式截断），测试总数 337→339。**UI 实测**：投喂 339 字节的「声明 30MB」DOCX → `role="alert"` 提示「解压后正文超过 20MB 上限：文件可能异常，已中止解析。原草稿未被覆盖。」，草稿哨兵串原样保留 |
+| A-QA-10 B-P1-04 与 ZIP 炸弹修复复核（PR #29、#30） | A | Done | 2026-11-28，基线 `c127737`：两枚 PR 各自单 commit、均基于 `4fdb6a4`、改动文件互不重叠（#29 只动 `src/App.tsx`；#30 只动 `src/components/docxExtract.ts` + `tests/ui/docxExtract.test.ts`），按 #29 → #30 顺序以 merge commit 合入，**每次合并后重跑三件套**：#29 后 24 文件 / 337 项、`index-BRskWr_K.js` 316.09 kB、lint 59 文件 0/0；#30 后 24 文件 / **339 项**、`index-CaZc5Xeu.js` 316.47 kB + `index-BFcQahi7.css` 25.07 kB、lint 0/0。CI 46091619128、46091670097 全绿。**未发现 P0/P1**；本轮只改 `docs/`，未动业务模块，按指示未部署。遗留：#29 无自动化用例、`samplesNote` 死属性仍未清、README 与本文档的测试数/产物名待统一更正——**已于同日随 A-QA-11 更正** |
+| A-QA-11 V0.4 最终联合验收（八个方向） | A | Done | 2026-11-28，基线 `main` `c127737`，报告 [`docs/release-v04-final-acceptance.md`](./release-v04-final-acceptance.md)。**门禁**：`npm ci` 干净、24 文件 / **339 项**通过、`index-CaZc5Xeu.js` 316,473 B + `index-BFcQahi7.css` 25,070 B、lint 59 文件 0/0。**八个方向逐项实测**：① 采购 A/B/C/D = 6 项(1/1/4)、5 项(0/0/5)、5 项(0/5/0)、5 项(0/1/4)，只有 `R-PAY/ACC/DEL/BRE/WAR`；② 劳动 E 7 项全通过、F 7 项(2/2/3)，两处高亮真实偏移 **264 / 405** 且 `slice` 一致（用 `Range` 量测，`indexOf` 的 136 是诱饵句假象），2 项无可信位置如实不高亮；③ DOCX 往返文本逐字符相同（505 字符）、判定与粘贴一致，5 类异常均只提示且草稿哨兵保留，站外请求 0；④ 规则中心停用全部→v2、旧结果锁快照 + 「用新规则重新审查」、零启用审查按钮禁用、刷新恢复默认（会话内存态）；⑤ 报告页三段结构与「定位原文」可用；⑥ 历史 7→8、无 `rawText`、`clauses[].text` 全空、筛选「全部 8 / 含命中 6 / 含需复核 8 / 全通过 0」、导出 70,311 字符校验通过、篡改 `severity` 后校验失败；⑦ 上次结果入口在工作台/规则/审计显示、结果页与无 outcome 时隐藏；⑧ 390×844 iframe `scrollWidth 371 ≤ 386` 无横向溢出、侧栏 `display:none` 但劳动样例 chips 可达、窄屏审查后 2 高亮 + 定位原文可用。**结论：通过，无 P0/P1**；7 项非阻塞观察记入报告第 10 节。清理：删除本轮测试记录（8→7）、清空校验文本框、移除测试 iframe、关闭 dev server；线上验证时保存的 1 条记录删除被权限策略拦下，已如实披露 |
+| A-FREEZE-01 V0.4 功能冻结 | A | Done | 2026-11-28 负责人指示：验收通过后冻结功能。不再新增功能、不改 `src/types/contract.ts`、不新增依赖、不动 `OPEN_MODES` 语义；后续仅允许文档更正、演示材料（A-07）与经批准的 P0 修复。第 10 节 P2 项（`samplesNote` 死属性、#29 无自动化用例等）一律留到赛后。B 的 `src/App.tsx` 窗口已关闭，再改需重新申请 |
+| A-REL-09 V0.4 冻结版本发布与线上一致性验证 | A | Done | 2026-11-28 负责人指示后执行：自 main `c127737` 的构建产物重发 Qoder Sites，沿用原 projectId，actionId `1c453208-da60-4f40-aa26-b048802923b6`、发布操作 `01a21fc9-9623-77cf-b503-f5e4736cd287`，`published: true` / `committed: true` / `readiness: publication_completed`，访问仍 `public`、`lifecycle: active`。**字节级一致性**：线上 `index-CaZc5Xeu.js` 200 / 316,473 B / SHA-256 `e746a9f5…29409eb`、`index-BFcQahi7.css` 200 / 25,070 B / SHA-256 `af985931…c7a740f`，**均与本地 dist 完全一致**；上一版 `index-BNKLrr6E.js` **404**；首页 200 / 57,527 B（含托管水印注入，与本地 485 B 不同属预期）。**线上实测**：DOCX 导入入口 + 折叠样例（#24/#25）、采购 chips 仅 A~D / 劳动仅 E~F（#26）、样例 F 命中 2/需复核 2/通过 3 且高亮偏移 264/405 切片一致、顶栏「查看上次审查结果」在工作台显示并能回到同一份结果（#29）、审计页正常、站外请求 0。文档改动不影响产物（改文档前后两次构建产物名与哈希相同）。详见 [`docs/release-v04-final-acceptance.md`](./release-v04-final-acceptance.md) 第 13 节 |
 
 ## 未开始
 
@@ -60,7 +72,8 @@
 |---|---|
 | A-07 演示材料 | A |
 | 两次审查结果差异对比视图 | A/B |
-| B-P1-04 审查结果返回入口与规则变更提醒 | B（`src/App.tsx` 修改窗口已批准，见下节） |
+
+> B-P1-04 审查结果返回入口已于 2026-11-28 随 PR #29（merge `61075df`）合入 main，移出未开始列表；`src/App.tsx` 修改窗口同步关闭。
 
 > B-01~B-06 四页面（PR #3）与 C-01~C-06（`feature/engine-v02`）已于 2026-11-23 合入 main，移出未开始列表。
 > A-06 集成测试与部署已于 2026-11-24 随 A-P0-03（216 项测试全绿）与 A-P0-04（公网地址 + 匿名访问实测）完成，移出未开始列表。
@@ -71,11 +84,11 @@
 
 | 编号 | 申请人 | 批准 | 允许改动范围 | 状态 |
 |---|---|---|---|---|
-| B-P1-04 审查结果返回入口与规则变更提醒 | B（`n3xlz`） | 负责人 A，2026-11-26 | `src/App.tsx` **仅限**与「上次结果入口 / 场景切换清理 / 重审提醒」相关的编排代码（顶栏 `NAV_ITEMS`、`view` 与 `outcome` 的分支）；`src/pages/ResultPage.tsx`、`src/pages/RuleCenterPage.tsx` 按 B 任务书原范围 | 开放，B-P1-04 的 PR 合入 `main` 即关闭；需延长在本行追加日期 |
+| B-P1-04 审查结果返回入口与规则变更提醒 | B（`n3xlz`） | 负责人 A，2026-11-26 | `src/App.tsx` **仅限**与「上次结果入口 / 场景切换清理 / 重审提醒」相关的编排代码（顶栏 `NAV_ITEMS`、`view` 与 `outcome` 的分支）；`src/pages/ResultPage.tsx`、`src/pages/RuleCenterPage.tsx` 按 B 任务书原范围 | **已关闭（2026-11-28）**：PR #29 已合入 main（merge `61075df`），改动仅 `src/App.tsx` +11/−0 且全部落在批准范围内（顶栏 `NAV_ITEMS` 之后的 `outcome`/`view` 分支），A 已复核并实测通过。窗口关闭后 A 恢复对 `src/App.tsx` 的修改权；B 若需再改该文件，须在本表新增一行重新申请 |
 
 **窗口内的约束**（沿用 AGENTS.md，不因批准而放宽）：不改 `src/types/contract.ts`（已冻结）、`OPEN_MODES` 语义、`src/app/`、`src/audit/`、`src/engine/`、`src/data/rules/`；不新增依赖；PR 描述里写明跨目录原因；合并前在最新 `main` 上 rebase 并跑 `npm run test && npm run build && npm run lint`。
 
-**A 的对等承诺**：窗口期内 A 不修改 `src/App.tsx`，A 的改动限于 `docs/`、`src/app/`、`src/audit/`、`tests/app|audit|data`。若 A 必须先动 `App.tsx`，会在上表追加日期并提前说明。
+**A 的对等承诺**：窗口期内 A 不修改 `src/App.tsx`，A 的改动限于 `docs/`、`src/app/`、`src/audit/`、`tests/app|audit|data`。若 A 必须先动 `App.tsx`，会在上表追加日期并提前说明。**窗口已于 2026-11-28 随 PR #29 合入而关闭**，该承诺同时解除；此表保留为历史记录，后续任何非 A 的 `App.tsx` 改动需新增一行重新申请。
 
 **已核对的现状，B 不必重复实现**：
 
@@ -96,7 +109,7 @@
 - 导出 JSON 的 SHA-256 摘要只能证明「导出后文件未被改动」，不是法律意义上的可信存证，也不防导出前的伪造。摘要范围为整条记录（含事件与规则包快照），**不含外层导出时间戳 `exportedAt`**。
 - 站点已切为公网可访问：任何拿到链接的人都能打开页面。审查文本只在浏览器本地处理、不上传服务器，服务器侧也不保存历史记录；对外分享时仍应提醒使用者粘贴前隐去姓名、证号等个人信息。
 - 托管侧会在线上页面注入一个站点水印角标（可点击隐藏、不写持久存储，刷新后重现），因此线上 `index.html` 比本地构建大约 57 kB、哈希与本地不同；这是托管平台行为，不是应用代码，演示时可提前说明。
-- DOCX 导入只在浏览器本地解析（`src/components/docxExtract.ts`，手解 ZIP + `DecompressionStream`，只读 `word/document.xml`），有 5 MB 文件上限，**但尚无「解压后体积」上限**：恶意构造的高压缩比 DOCX（zip-bomb）理论上可放大内存占用。演示与评审用途风险低，列入 B 的 P2 待办（建议加解压字节计数熔断）。
+- DOCX 导入只在浏览器本地解析（`src/components/docxExtract.ts`，手解 ZIP + `DecompressionStream`，只读 `word/document.xml`），有 5 MB 文件上限；**2026-11-28（PR #30）起另有 20 MB「解压后体积」上限**：中央目录声明超限即早拒，声明造假时也在流式解压中累计到上限就中止，zip-bomb 内存放大风险已收口。仍需说明：解析失败或超限时不会覆盖已输入的草稿，界面会提示「原草稿未被覆盖」。
 - DOCX 纯文本化会丢掉 Word 里的排版语义（分栏、文本框、脚注、批注、修订痕迹、表格结构以外的对齐关系），提取出的正文顺序不保证与视觉阅读顺序完全一致；因此导入后界面要求用户**人工确认正文完整**再审查，审查结论仍以粘贴/导入的那段文本为准。
 - `src/components/ContractInput.tsx` 的 `samplesNote` 属性在 PR #26 删除过期提示后已无调用方传入，属实际无效的死属性（P2，归 B）：下次改动该组件时可一并清掉，勿在演示前单独为此开 PR。
-- 本轮（#13~#27）**未重新部署**，线上仍是 `c14c33d` 的构建，缺 DOCX 导入、样例通道过滤、审计筛选修复三项。若要用这些功能演示，需负责人指示后单独重发；重发前的三件套与线上取证流程按 A-P0-04 / A-REL-08 的做法执行。
+- 线上版本已对齐冻结版本：2026-11-28 发布 `c127737` 的构建（`index-CaZc5Xeu.js` + `index-BFcQahi7.css`），DOCX 导入、样例通道过滤、审计筛选修复、上次结果入口、20 MB 解压上限**全部在线上**，线上字节与本地 dist 一致（A-REL-09）。此前「线上落后于 main」的限制已解除；后续若再改动源码，须重新走三件套 + 重发 + 线上取证流程。
