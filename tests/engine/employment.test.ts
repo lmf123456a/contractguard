@@ -358,6 +358,43 @@ describe('对劳动者约定违约金的检查', () => {
   });
 });
 
+describe('试用期工资的比例写法同样要按 80% 下限比对', () => {
+  const RAW = `第一条 劳动报酬
+乙方月工资为 4000 元，试用期工资为转正工资的 60%。`;
+
+  it('「试用期工资为转正工资的 60%」直接给出比例，不再落到「未写明转正工资」', () => {
+    const f = find(RAW, 'R-EMP-009');
+    expect(f.decision).toBe('hit');
+    expect(f.reason).toContain('60%');
+    expect(f.reason).toContain('80%');
+    expect(f.basisRefs).toContain('《劳动合同法》第20条');
+    // 引用必须是原文切片，界面高亮才不会指错
+    const raw = RAW;
+    expect(raw.slice(f.start, f.end)).toBe(f.quote);
+  });
+
+  it('比例等于或高于下限时判通过，并保留最低工资仍需人工核对的提示', () => {
+    for (const [pct, word] of [
+      ['80%', '不低于'],
+      ['100%', '不低于'],
+    ] as const) {
+      const f = find(`第一条 劳动报酬\n乙方月工资为 4000 元，试用期工资为转正工资的 ${pct}。`, 'R-EMP-009');
+      expect(f.decision, pct).toBe('pass');
+      expect(f.reason, pct).toContain(word);
+      expect(f.suggestion, pct).toContain('最低工资');
+    }
+  });
+
+  it('同句里另有百分数时不串成试用期比例，仍按数额比对', () => {
+    const f = find(
+      `第一条 劳动报酬
+乙方月工资为 8,000 元，试用期工资为 6,000 元，绩效不超过工资的 20%。`,
+      'R-EMP-009',
+    );
+    expect(f.reason).toContain('6,000 元低于约定工资 8,000 元的 80%');
+  });
+});
+
 describe('劳动合同必备条款检查', () => {
   it.each([
     ['R-EMP-001', '岗位与工作内容'],

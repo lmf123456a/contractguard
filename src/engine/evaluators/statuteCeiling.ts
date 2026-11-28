@@ -9,6 +9,18 @@ import { parseCnNumber } from '../numbers';
  * 不做违法认定；无法确定输入（如合同期限未写明）时只说明缺哪一项数据，不猜结论。
  */
 const EDGE_RE = /[。；;\r\n]/;
+// 「月工资为 8,000 元，试用期工资为 6,000 元」写在同一句里：按整句判定，两个数字都会带上「试用期」字样，
+// 于是月薪被当成试用期待遇，同时又抱怨「未写明转正工资」。逗号级窗口才对应各自的约定。
+const CLAUSE_EDGE_RE = /[，,、；;。．\r\n]/;
+
+/** 取匹配位置所在的最小平读分句（不跨逗号、不跨句）。 */
+function clauseWindow(text: string, start: number, end: number): string {
+  let from = start;
+  while (from > 0 && !CLAUSE_EDGE_RE.test(text[from - 1])) from--;
+  let to = end;
+  while (to < text.length && !CLAUSE_EDGE_RE.test(text[to])) to++;
+  return text.slice(from, to);
+}
 
 /** 引用整段匹配（而非捕获组拼接），保证 `quote === rawText.slice(start, end)` 的回查契约。 */
 function firstMatch(section: Section, re: RegExp): { value: number; quote: string; start: number; end: number; sentence: string } | null {
@@ -45,6 +57,10 @@ const PROBATION_RE = /试用期[^。；;\r\n]{0,18}?([0-9]{1,2}|[一二两三四
 // 「试用期六个月」之外的第二种写法：延长、顺延、重新计算，都把一次试用期约定拆成了多次
 const PROBATION_AGAIN_RE = /试用期[^。；;\r\n]{0,12}(?:延长|顺延|重新计算)/;
 const WAGE_RE = /(?:试用期内|试用期)?(?:工资|劳动报酬|月薪)[^0-9]{0,12}([0-9][0-9,，.]*)\s*元/g;
+// 试用期待遇的第二种写法是直接给比例：「试用期工资为转正工资的 60%」。
+// 这句话本身就能与 80% 的下限做算术比较，旧实现只认「X 元」，于是比例写法一律落到「无法比对」。
+// 逗号不进允许区间，避免「试用期工资 4,000 元，绩效不超过 20%」被串成比例。
+const TRIAL_WAGE_RATIO_RE = /试用期[^。；;，,\r\n]{0,8}?(?:工资|报酬|待遇)[^。；;，,\r\n]{0,14}?([0-9]{1,3}(?:\.[0-9])?)\s*[%％]/g;
 // 竞业限制期限常写在标题为「竞业限制」的段落里，正文从下一行开始，所以允许跨行但不能跨句。
 const NC_MONTHS_RE = /竞业限制[^。；;]{0,60}?([0-9]{1,3}|[一二两三四五六七八九十]+)\s*(?:个)?月/g;
 const NC_YEARS_RE = /竞业限制[^。；;]{0,60}?([0-9]{1,2}|[一二两三四五六七八九十]+)\s*年/g;
@@ -190,6 +206,37 @@ export function evaluateStatuteCeiling(rule: Rule, clauses: Clause[], rawText: s
 
   if (rule.target === 'wage_remuneration') {
     // 试用期工资不得低于约定工资的 80%；用工所在地最低工资标准未知，一律在结论里提示另行核对
+    const ratioPct = (rule.thresholdRatio ?? 0.8) * 100;
+    const ratioHits = located.flatMap((section) => {
+      TRIAL_WAGE_RATIO_RE.lastIndex = 0;
+      const m = TRIAL_WAGE_RATIO_RE.exec(section.text);
+      if (!m || m.index === undefined) return [];
+      const value = Number(m[1]);
+      if (!Number.isFinite(value) || value <= 0 || value > 200) return [];
+      return [{ section, quote: m[0], start: section.start + m.index, end: section.start + m.index + m[0].length, value }];
+    });
+    // 比例写法已经把两个数的比值写在句子里，无需再去找「多少元」，因此本条到此出结论。
+    if (ratioHits.length > 0) {
+      drafts.push(
+        ...ratioHits.map((hit) =>
+          draftOf(rule, hit.section, hit, {
+            decision: hit.value < ratioPct ? 'hit' : 'pass',
+            ...(hit.value < ratioPct ? { severity: 'high' as const } : {}),
+            riskCategory: hit.value < ratioPct ? 'legal_suspect' : 'suggestion',
+            reason:
+              hit.value < ratioPct
+                ? `试用期工资按「${hit.quote}」约定，比例 ${hit.value}% 低于约定工资的 ${ratioPct.toFixed(0)}% 下限。涉嫌压低试用期待遇。`
+                : `试用期工资按「${hit.quote}」约定，比例 ${hit.value}% 不低于 ${ratioPct.toFixed(0)}% 的下限。本项只核对比例。`,
+            suggestion:
+              hit.value < ratioPct
+                ? '建议把试用期工资比例调整至不低于约定工资的 80%，同时核对是否不低于用工所在地最低工资标准，以及比例基数是否含绩效与补贴。'
+                : '仍请人工核对是否不低于用工所在地最低工资标准，以及「约定工资」基数是否含绩效与补贴。',
+            basisRefs: ['《劳动合同法》第20条'],
+          }),
+        ),
+      );
+      return drafts;
+    }
     const wages: { section: Section; hit: NonNullable<ReturnType<typeof firstMatch>> }[] = [];
     for (const section of located) {
       WAGE_RE.lastIndex = 0;
@@ -197,13 +244,9 @@ export function evaluateStatuteCeiling(rule: Rule, clauses: Clause[], rawText: s
         const value = Number((m[1] ?? '').replace(/[,，]/g, ''));
         if (!Number.isFinite(value) || value <= 0) continue;
         const index = m.index ?? 0;
-        let from = index;
-        while (from > 0 && !EDGE_RE.test(section.text[from - 1])) from--;
-        let to = index + m[0].length;
-        while (to < section.text.length && !EDGE_RE.test(section.text[to])) to++;
         wages.push({
           section,
-          hit: { value, quote: m[0], start: section.start + index, end: section.start + index + m[0].length, sentence: section.text.slice(from, to) },
+          hit: { value, quote: m[0], start: section.start + index, end: section.start + index + m[0].length, sentence: clauseWindow(section.text, index, index + m[0].length) },
         });
       }
     }
