@@ -3,7 +3,7 @@ import type { ContractType, RulePack } from './types/contract';
 import type { IntegratedReview } from './types/integration';
 import { runReview, type RunReviewOutcome } from './app/reviewFlow';
 import { integrateReview } from './app/aiIntegration';
-import { AI_PROVIDER_LABEL, createProxyProvider, aiEndpointFromEnv } from './app/aiProvider';
+import { AI_PROVIDER_LABEL, createProxyProvider, aiEndpointFromEnv, aiSwitchState } from './app/aiProvider';
 import { legalKb } from './app/legalKb';
 import { loadSampleIntoChannel } from './app/sampleIntake';
 import { loadDefaultRulePack, loadEmploymentRulePack } from './data/rules/rules';
@@ -104,7 +104,9 @@ export default function App() {
   });
 
   // AI 代理端点只在构建期注入，且必须是同源路径（前端永远拿不到模型密钥）
-  const aiAvailable = aiEndpointFromEnv() !== null;
+  // 发布总闸关闭时开关置灰并标注「暂未开放」：入口保留，但绝不发起任何外发请求
+  const aiGate = aiSwitchState();
+  const aiAvailable = aiGate.available;
   // 世代号：切场景、换样例、改文本、重复点击都会 ++，回包时世代不符就整份丢弃
   const generationRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -280,6 +282,7 @@ export default function App() {
         onOpenRules={() => setView('rules')}
         aiEnabled={aiOn}
         aiAvailable={aiAvailable}
+        aiNotice={aiGate.notice}
         aiConsented={aiConsent}
         onAiChange={toggleAi}
         onAiConsentChange={setAiConsent}

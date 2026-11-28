@@ -53,10 +53,12 @@ ebfe24b feat: V0.5 P0 合同审查核心能力修复与三层链路升级
 | `src/pages/ResultPage.tsx` | 保存的是用户当时看到的合并列表（含 AI 补充项、`coverage.ai`、丢弃统计）；关闭态新增「AI 增强未启用 · 正文未离开本机」；AI 状态短标签改由 `aiIntegration` 统一导出 |
 | `src/pages/AuditHistoryPage.tsx` | 记录行展示 AI 增强条数、状态、实际调用的模型名与丢弃条数 |
 | `src/app/aiIntegration.ts` | 导出 `AI_LAYER_LABEL`（结果页与历史页共用，避免同一状态两处写法不同） |
-| `src/app/aiProvider.ts` | 代理不可达与结构非法分档报告 |
+| `src/app/aiProvider.ts` | 代理不可达与结构非法分档报告；新增发布总闸 `AI_ENHANCEMENT_OPEN = false` 与纯函数 `aiSwitchState()`（§11） |
+| `src/App.tsx` | AI 可用性改由总闸决定：`aiSwitchState()` → `aiAvailable` / `aiNotice` |
+| `src/pages/WorkbenchPage.tsx` | **跨目录改动（B 的目录）**：只加一个可选 `aiNotice` 属性，用于显示「暂未开放」标记与对应说明文案，不改任何审查逻辑 |
 | `tests/engine/consistency.test.ts` | 新增 2 例：具名附件引用及其与清单一致的场景 |
 | `tests/app/integration.test.ts` | 新增 2 例：合并结果写入历史、导出摘要覆盖 AI 统计字段 |
-| `tests/app/aiProvider.test.ts` | 新增 2 例并调整 2 例：5xx 不可达 / 网关错误 / 结构非法的降级口径 |
+| `tests/app/aiProvider.test.ts` | 新增 4 例并调整 2 例：5xx 不可达 / 网关错误 / 结构非法的降级口径；总闸关闭时一律置灰（与是否配置端点无关），总闸打开后恢复「配了才可用」的原语义 |
 | `tests/ai-review/server-hardening.test.ts` | 新增 1 例：超限上行仍拿到 413 且服务随后仍可用 |
 | `tests/ui/auditView.test.ts` | 夹具改用 `RecordedResult`（记录列表形状变更） |
 | `server/ai-review-server.ts` | 见 §2 第一行 |
@@ -97,6 +99,7 @@ ebfe24b feat: V0.5 P0 合同审查核心能力修复与三层链路升级
 
 - **未执行真实模型联调**：本环境没有可用的模型服务密钥，按指示不使用虚假密钥冒充真实调用。
 - 负责人 2026-11-28 决定：**本地暂不填写密钥，改由部署环境（网站侧）自助配置后再执行第 7 项**。因此本报告的 §10 第 7 行在部署前保持「未完成」，不以 §8 的桩链路顶替；仓库内不放任何 `.env`（样例见 `.env.example`，已被 `.gitignore` 忽略）。
+- 负责人 2026-11-28 后续决定（比赛版范围）：**不接入真实 LLM API，不做 Deno 后端移植**；AI 模块代码、接缝与测试全部保留，只把界面入口置灰并标注「暂未开放」。落为代码即 §4 的 `AI_ENHANCEMENT_OPEN = false`——置灰由常量决定而非「有没有配端点」，所以即便部署环境残留 `VITE_AI_REVIEW_ENDPOINT`，比赛版也不会发出外发请求。
 - 已完成的等价验证（受控环境，非真实模型证据）：真实 Node 代理进程 + 桩上游（`test-output/stub-upstream.mjs`，OpenAI 兼容 `/chat/completions`）+ 浏览器真实点击链路。结果：
   - 正常返回：浏览器显示「AI 增强 2 条（已完成 · AI 增强审查服务（第三方模型） · stub-local）」，能力声明「新增 2 条、并入本地结论 1 条、丢弃 0 条无法核验的结论」，保存的历史记录含 19 条结论（17 本地 + 2 AI）、`coverage.ai=2`、AI 溯源与时间轴事件。
   - 上游超时（`CG_LLM_TIMEOUT_MS=5000`）→ 代理 `HTTP 502 {"code":"timeout"}`；上游返回非 JSON → `502 invalid_json`；上游 401 → `502 auth`；缺令牌 / 错令牌 → `401`；未授权跨源预检 → `404`；超限上行 → `413 text_too_long`。
@@ -107,10 +110,10 @@ ebfe24b feat: V0.5 P0 合同审查核心能力修复与三层链路升级
 ## 9. 自动化测试结果
 
 ```
-npm run test   →  Test Files 30 passed | 1 skipped（ai-live 需密钥）   Tests 474 passed | 1 skipped
+npm run test   →  Test Files 30 passed | 1 skipped（ai-live 需密钥）   Tests 476 passed | 1 skipped
 npx tsc -b     →  无输出（通过）
 npm run lint   →  Found 0 warnings and 0 errors（98 文件）
-npm run build  →  ✓ built，dist/assets/index-DRGVM90C.js 527.75 kB / gzip 157.05 kB
+npm run build  →  ✓ built，dist/assets/index-CRPadfK9.js 528.32 kB / gzip 157.28 kB
 npm run verify:legal → laws=10 articles=97 risks=19 全部通过
 ```
 
@@ -129,7 +132,7 @@ npm run verify:legal → laws=10 articles=97 risks=19 全部通过
 | 3 | 跨条款冲突采购（`e2e-03`） | 付款账期两口径被抓出（L22：正文「30 日内支付」vs 补充条款「最长可延至 180 日」，且「以收到下游回款为准」按不确定限定词转人工）；具名附件无清单被抓出（本轮新增）。**漏报 2 处**，见 §12 | 引擎实算输出 |
 | 4 | 明显违法劳动合同（`e2e-04`） | 命中 8（高 7 / 中 1）+ 需复核 7：试用期 9 个月超上限、试用期工资 60% 低于 80%、以补贴代替社保、入职押金、解除不付经济补偿、竞业 3 年超上限、岗位单方调整、特殊工时未审批 | 引擎实算输出 |
 | 5 | 正常劳动合同（`e2e-05`） | **命中 0** + 通过 12，仅 6 条数据缺失类需复核 → 无过报 | 引擎实算输出 |
-| 6 | AI 关闭 | 不调用任何 provider（`tests/app/integration.test.ts:251` 断言 `provider.calls === 0`）；页面显示「AI 增强未启用 · 正文未离开本机」；保存的记录不含 `ai` 字段，与 V0.4 形状一致 | 单测 + 浏览器 |
+| 6 | AI 关闭 | 不调用任何 provider（`tests/app/integration.test.ts:251` 断言 `provider.calls === 0`）；页面显示「AI 增强未启用 · 正文未离开本机」；保存的记录不含 `ai` 字段，与 V0.4 形状一致。**比赛版补做生产构建实测**：`vite preview` 静态站上 AI 开关为 `disabled` 且标注「暂未开放」，连续跑多份合同后网络面板只有 `index.html` + 1 个 JS + 1 个 CSS，**零** `/api/ai-review` 请求；结论卡的法律依据显示「中华人民共和国民法典第五百零六条（现行有效，施行 2021-01-01）」并带「官方来源」外链（flk.npc.gov.cn） | 单测 + 浏览器（含 `dist` 静态站） |
 | 7 | AI 真实调用 | **未执行**：负责人决定密钥留到网站部署侧自填，本地不配置。入口 `npm run test:ai-live:run` 已就绪并自检（缺变量 exit 2、被跳过判失败），填入真实值后即产出数字 | 待部署侧执行 |
 | 8 | AI 超时与失败 | 超时 502/`timeout`、上游异常 502/`auth`、非法 JSON 502/`invalid_json`；浏览器侧本地结论逐条保留 + 能力受限声明 | curl + 浏览器 |
 | 9 | 法条引用异常 | 模型引用 `lct:九百九十九`、`mfd:九千` → 代理移除并强制转人工；结论卡只出现经 B 库核验的「中华人民共和国劳动合同法第二十四条」 | 桩上游实测 |
@@ -139,9 +142,9 @@ npm run verify:legal → laws=10 articles=97 risks=19 全部通过
 
 ## 11. 部署状态与需要负责人执行的操作
 
-- **公开版本（纯本地审查）**：V0.4 已在线上（`docs/release-v04-final-acceptance.md` 记录字节级一致）。V0.5 的 `dist` 已在本地构建成功，**尚未发布**——发布属于对外可见动作，等负责人确认。
-- **AI 增强版本**：需要常驻 Node 进程（或等价的站点函数）持有模型密钥，**尚未部署**。当前 `npm run ai:server` 可在本机受控环境真实运行（本报告 §8 即该形态）。
-- 部署形态的支持度评估、两条路线的移植代价与需要负责人手动执行的操作，见 [`docs/deploy-v05-ai-backend.md`](docs/deploy-v05-ai-backend.md)：Qoder Sites 提供服务端代码与平台 Secret（密钥值不进源码/命令行/聊天/前端产物），但运行时是 Deno edge 而非常驻 Node，当前 `server/ai-review-server.ts` 的 `node:http` / `node:fs` / `node:crypto` 三处不能原样部署。
+- **公开版本（纯本地审查）**：V0.4 已在线上（`docs/release-v04-final-acceptance.md` 记录字节级一致）。V0.5 按 2026-11-28 决定以**纯前端形态**交付：`npm run build` 产出的 `dist` 即为完整可用站点，无需任何后端进程；本地三层审查、法律依据与官方来源链接、审计历史均已在 `dist` 静态站上实测通过（§10 第 6 行）。发布属于对外可见动作，等负责人确认。
+- **AI 增强版本**：**不在比赛版交付范围**——不接入真实 LLM、不做 Deno 移植。全部 AI 模块代码（`src/ai-review/`、`src/app/aiProvider.ts`、接缝与 `tests/ai-review/*`）保留，`server/ai-review-server.ts` 仍可在本机 `npm run ai:server` 真实运行；对外版本只把入口置灰并标注「暂未开放」，翻转 `src/app/aiProvider.ts` 的 `AI_ENHANCEMENT_OPEN` 即回到完整链路。
+- 若日后要上服务端形态，支持度评估、两条路线的移植代价与需要负责人手动执行的操作见 [`docs/deploy-v05-ai-backend.md`](docs/deploy-v05-ai-backend.md)：Qoder Sites 提供服务端代码与平台 Secret（密钥值不进源码/命令行/聊天/前端产物），但运行时是 Deno edge 而非常驻 Node，当前 `server/ai-review-server.ts` 的 `node:http` / `node:fs` / `node:crypto` 三处不能原样部署。
 - 需要负责人提供的变量（服务端环境变量，**绝不写入源码、GitHub、日志或 `VITE_` 前端变量**）：
 
   | 变量 | 必需 | 说明 |
@@ -159,11 +162,13 @@ npm run verify:legal → laws=10 articles=97 risks=19 全部通过
 
   操作步骤：① 提供一个 OpenAI 兼容的模型服务地址与密钥；② 服务端配置上表 3 个必需变量 + `CG_AI_ACCESS_TOKEN`，执行 `npm run ai:server`；③ 前端按部署形态决定 `VITE_AI_REVIEW_ENDPOINT`（同源部署可留空走 vite 代理/站点函数）；④ 在同一环境执行 `npm run test:ai-live:run` 取得真实联调证据；⑤ 确认后再推送分支、合并 PR #33 并发布。
 
+  **比赛版不需要以上任何变量**：总闸关闭后前端不会读取 `VITE_AI_REVIEW_ENDPOINT` 发起请求，未配置密钥也不影响本地审查与部署。
+
 ## 12. 尚未完成、已知限制与回滚
 
 未完成：
 
-1. 真实模型联调（§8）与 AI 服务的公网部署（§11）——负责人已决定密钥不在本机配置，留待网站部署环境自填；填好后执行 `npm run test:ai-live:run` 即补齐第 7 项证据。
+1. 真实模型联调（§8）与 AI 服务的公网部署（§11）——负责人 2026-11-28 已决定比赛版不做这两项：不接入真实 LLM、不移植 Deno，AI 入口置灰「暂未开放」。第 7 项证据因此保持空缺，不以桩链路冒充真实调用；将来要补齐时在服务端配置 `CG_LLM_*` 后执行 `npm run test:ai-live:run`，并把 `AI_ENHANCEMENT_OPEN` 翻成 `true`。
 2. PR #32 的 740 条知识库合并（按指示暂缓，保留为独立成果）。
 3. PR #33 的 GitHub 合并：分支内容已并入本地集成分支，GitHub 上的 PR 仍 OPEN，等验收确认后处理。
 
@@ -171,10 +176,11 @@ npm run verify:legal → laws=10 articles=97 risks=19 全部通过
 
 - 跨条款冲突仍有漏报：① 正文质保期与具名附件质保期不一致（`e2e-03` 12 个月 vs 附件 6 个月）未识别为口径冲突，现只报「附件无清单」；② 数量调整后合同总价不变（8 台 → 10 台、200 万元不变）未复核单价口径。两者都需要标的同一性判断，当前引擎不做推断。
 - 数字与期限依赖显式写法：以「天」书写试用期、只给上限不给约定值、跨句书写的金额，一律转人工复核而不是换算或猜测。
-- AI 能力受知识库限制：模型引用的条文若不在 97 条库内，只能作为「未能核验的线索」显示，不会坐实为法律依据；`legal_suspect` 定性必须有已核验条文，否则降为商业风险。
+- AI 能力受知识库限制：模型引用的条文若不在 97 条库内，只能作为「未能核验的线索」显示，不会坐实为法律依据；`legal_suspect` 定性必须有已核验条文，否则降为商业风险。比赛版该链路整体置灰，不产生任何 AI 结论。
+- 法律依据卡片只在规则模式本身携带条文线索（`riskPatterns.ts` 的 `statuteRefs`）时出现；纯商业口径类规则（付款天数、预付比例等）不挂法条，界面不会为它们编造依据。
 - 历史记录上限 50 条、不含完整合同原文；SHA-256 摘要只证明导出内容未被改动，不具备存证效力。
 - 无组件渲染测试（Vitest 跑在 node 环境，未引入 jsdom），页面行为以浏览器手工验收为准。
-- 构建产物为单 chunk 约 527 kB（gzip 157 kB），MVP 阶段不做代码分割。
+- 构建产物为单 chunk 约 528 kB（gzip 157 kB），MVP 阶段不做代码分割。
 
 回滚方式：
 

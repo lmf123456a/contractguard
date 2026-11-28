@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { AiFinding, AiReviewResult } from '../../src/ai-review/types';
 import {
+  AI_ENHANCEMENT_OPEN,
   AI_PROVIDER_LABEL,
   AI_PROXY_TIMEOUT_MS,
   AI_REVIEW_ENDPOINT_DEFAULT,
   AI_REVIEW_MAX_INPUT_CHARS,
   aiEndpointFromEnv,
+  aiSwitchState,
   createProxyProvider,
   toBasisRef,
   toDraft,
@@ -353,6 +355,19 @@ describe('与 B 的真实知识库联动', () => {
     const resolved = resolveBasisRef('《中华人民共和国星际贸易法》第七十七条', legalKb);
     expect(resolved.level).toBe('unresolved');
     expect(resolved.url).toBeUndefined();
+  });
+});
+
+describe('发布总闸：比赛版纯前端，入口保留但置灰', () => {
+  it('总闸关闭时一律置灰，与是否配置端点无关（不靠 UI 判断来保证不外发）', () => {
+    expect(AI_ENHANCEMENT_OPEN).toBe(false);
+    expect(aiSwitchState(false, 'https://ai.example/api/ai-review')).toEqual({ available: false, notice: 'unopened' });
+    expect(aiSwitchState(false, null)).toEqual({ available: false, notice: 'unopened' });
+  });
+
+  it('总闸打开后回到「配了才可用」的原语义，两种置灰原因分得开', () => {
+    expect(aiSwitchState(true, 'https://ai.example/api/ai-review')).toEqual({ available: true, notice: null });
+    expect(aiSwitchState(true, null)).toEqual({ available: false, notice: 'not_configured' });
   });
 });
 

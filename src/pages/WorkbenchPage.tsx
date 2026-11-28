@@ -17,6 +17,8 @@ interface Props {
   aiEnabled: boolean;
   /** 当前部署是否接入了 AI 审查服务；未接入时开关不可用，界面不假装能开启。 */
   aiAvailable: boolean;
+  /** 置灰原因：'unopened' 为本版本未开放，'not_configured' 为部署未配端点，null 为可用。 */
+  aiNotice?: 'unopened' | 'not_configured' | null;
   aiConsented: boolean;
   onAiChange: (next: boolean) => void;
   onAiConsentChange: (next: boolean) => void;
@@ -34,6 +36,7 @@ export function WorkbenchPage({
   onOpenRules,
   aiEnabled,
   aiAvailable,
+  aiNotice = null,
   aiConsented,
   onAiChange,
   onAiConsentChange,
@@ -127,6 +130,9 @@ export function WorkbenchPage({
           />
           <span>
             <span className="font-medium text-slate-700">启用 AI 增强审查（可选，默认关闭）</span>
+            {aiNotice === 'unopened' && (
+              <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 align-middle text-[11px] text-slate-500">暂未开放</span>
+            )}
             <span className="block text-xs text-slate-500">
               关闭时只执行浏览器本地三层审查：不调用任何模型、不上传合同正文，历史记录与其余功能完全不受影响。
             </span>
@@ -135,7 +141,9 @@ export function WorkbenchPage({
 
         {!aiAvailable ? (
           <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-600">
-            当前部署未接入 AI 审查服务，本版本只提供本地规则初筛。开启服务端后可在此处使用。
+            {aiNotice === 'unopened'
+              ? 'AI 增强审查暂未开放：本版本为纯前端部署，不连接任何模型服务，合同正文不会离开本机。本地三层审查、法律依据展示与官方来源仍可正常使用。'
+              : '当前部署未接入 AI 审查服务，本版本只提供本地规则初筛。开启服务端后可在此处使用。'}
           </p>
         ) : (
           aiEnabled && (

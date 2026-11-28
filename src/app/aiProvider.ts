@@ -64,6 +64,22 @@ export interface ProxyProviderOptions {
   waitMs?: number;
 }
 
+/**
+ * 发布总闸：比赛版为纯前端部署，服务端形态尚未定稿，因此对外版本一律置灰。
+ * 只闸住界面入口，不删代码——provider／接缝／校验／审计全部保留，翻转此常量即回到完整链路；
+ * `npm run test:ai-live:run` 与 `tests/ai-review/*` 走显式注入，不受此闸影响。
+ */
+export const AI_ENHANCEMENT_OPEN = false;
+
+/** 置灰原因有两种，用户能采取的处置不同：本版未开放 ≠ 部署漏配端点。 */
+export function aiSwitchState(
+  open = AI_ENHANCEMENT_OPEN,
+  endpoint = aiEndpointFromEnv(),
+): { available: boolean; notice: 'unopened' | 'not_configured' | null } {
+  if (!open) return { available: false, notice: 'unopened' };
+  return endpoint === null ? { available: false, notice: 'not_configured' } : { available: true, notice: null };
+}
+
 /** 条文线索写成「《官方全称》第X条」，交由 A 的解析器对 B 的知识库二次核验后才进 basisRefs。 */
 export function toBasisRef(finding: AiFinding): string[] {
   return finding.legalBasis.map((b) => `《${b.lawName}》${b.article}`);

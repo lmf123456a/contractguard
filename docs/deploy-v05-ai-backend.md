@@ -2,6 +2,8 @@
 
 评估时间 2026-11-28。依据为已安装的 Sites 技能文档（`sites-building/references/functions.md`、`environment.md`、`function-backend.md`）与本仓库 `server/ai-review-server.ts` 的实际代码，不是推测。
 
+> **本文档记录的是部署选项，不是比赛版的交付内容。** 负责人 2026-11-28 决定：比赛版 V0.5 作为**纯前端网站**独立部署，既不接入真实 LLM API，也不做路线 A 的 Deno 移植。AI 模块代码、`server/ai-review-server.ts` 与相关测试全部保留，界面入口由 `src/app/aiProvider.ts` 的 `AI_ENHANCEMENT_OPEN = false` 置灰并标注「暂未开放」。将来要启用服务端时，按本文路线 A 或路线 B 执行即可，无需重新调研。
+
 ## 1. 结论
 
 | 问题 | 判定 | 证据 |
