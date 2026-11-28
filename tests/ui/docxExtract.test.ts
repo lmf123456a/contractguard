@@ -8,8 +8,8 @@ async function deflateRaw(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/** 最小 ZIP 构造器：仅测试用，CRC 置零（被测解析器不依赖 CRC 定位数据）。 */
-function buildZip(files: { name: string; data: Uint8Array; method: 0 | 8 }[]): Uint8Array {
+/** 最小 ZIP 构造器：仅测试用，CRC 置零（被测解析器不依赖 CRC 定位数据）。declaredSize 可造假以测炸弹防护。 */
+function buildZip(files: { name: string; data: Uint8Array; method: 0 | 8; declaredSize?: number }[]): Uint8Array {
   const parts: Uint8Array[] = [];
   const centrals: Uint8Array[] = [];
   let offset = 0;
@@ -30,7 +30,7 @@ function buildZip(files: { name: string; data: Uint8Array; method: 0 | 8 }[]): U
     cv.setUint32(0, 0x02014b50, true);
     cv.setUint16(10, f.method, true);
     cv.setUint32(20, f.data.length, true);
-    cv.setUint32(24, f.data.length, true);
+    cv.setUint32(24, f.declaredSize ?? f.data.length, true);
     cv.setUint16(28, nameBytes.length, true);
     cv.setUint32(42, offset, true);
     cd.set(nameBytes, 46);
@@ -100,6 +100,22 @@ describe('B-P0-02 DOCX 本地提取', () => {
       { name: 'word/document.xml', data: enc('<w:document><w:body><w:p/><w:p/></w:body></w:document>'), method: 0 },
     ]);
     await expect(extractDocxText(zip)).rejects.toThrow(/没有可提取的正文/);
+  });
+
+  it('ZIP 炸弹防护①：中央目录声明解压后 30MB 直接拒绝', async () => {
+    const zip = buildZip([
+      { name: 'word/document.xml', data: enc(DOC_XML), method: 8, declaredSize: 30 * 1024 * 1024 },
+    ]);
+    await expect(extractDocxText(zip)).rejects.toThrow(/超过 20MB 上限/);
+  });
+
+  it('ZIP 炸弹防护②：声明造假、实际解压超 20MB 时流式截断中止', async () => {
+    const huge = enc('x'.repeat(21 * 1024 * 1024));
+    const compressed = await deflateRaw(huge);
+    const zip = buildZip([
+      { name: 'word/document.xml', data: compressed, method: 8, declaredSize: 1000 },
+    ]);
+    await expect(extractDocxText(zip)).rejects.toThrow(/超过 20MB 上限/);
   });
 });
 
