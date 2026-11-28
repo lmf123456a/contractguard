@@ -141,6 +141,7 @@ npm run verify:legal → laws=10 articles=97 risks=19 全部通过
 
 - **公开版本（纯本地审查）**：V0.4 已在线上（`docs/release-v04-final-acceptance.md` 记录字节级一致）。V0.5 的 `dist` 已在本地构建成功，**尚未发布**——发布属于对外可见动作，等负责人确认。
 - **AI 增强版本**：需要常驻 Node 进程（或等价的站点函数）持有模型密钥，**尚未部署**。当前 `npm run ai:server` 可在本机受控环境真实运行（本报告 §8 即该形态）。
+- 部署形态的支持度评估、两条路线的移植代价与需要负责人手动执行的操作，见 [`docs/deploy-v05-ai-backend.md`](docs/deploy-v05-ai-backend.md)：Qoder Sites 提供服务端代码与平台 Secret（密钥值不进源码/命令行/聊天/前端产物），但运行时是 Deno edge 而非常驻 Node，当前 `server/ai-review-server.ts` 的 `node:http` / `node:fs` / `node:crypto` 三处不能原样部署。
 - 需要负责人提供的变量（服务端环境变量，**绝不写入源码、GitHub、日志或 `VITE_` 前端变量**）：
 
   | 变量 | 必需 | 说明 |
