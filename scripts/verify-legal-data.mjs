@@ -22,7 +22,7 @@ for (const a of articles) {
   check(!ids.has(a.id), `条文 id 重复: ${a.id}`);
   ids.add(a.id);
   check(a.text.length > 10, `条文原文过短: ${a.id}`);
-  check(!/<[a-zA-Z\/]/.test(a.text), `条文含 HTML 残留: ${a.id}`);
+  check(!/<[a-zA-Z/]/.test(a.text), `条文含 HTML 残留: ${a.id}`);
   check(/^第[零一二三四五六七八九十百零]+条$/.test(a.article), `条文编号格式异常: ${a.article}`);
   const host = new URL(a.sourceUrl).hostname;
   check(OFFICIAL_HOSTS.some((h) => host === h || host.endsWith('.' + h)), `来源域名不在官方白名单: ${a.id} -> ${host}`);
