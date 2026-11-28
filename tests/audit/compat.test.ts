@@ -11,20 +11,26 @@ const CONTRACT = `第一条 付款
 describe('A-10 审查快照锁定与旧历史兼容', () => {
   it('A-T07 审查后修改规则但不重审，保存的仍是审查时的旧快照', () => {
     const storage = memoryStorage();
+    const shipped = loadDefaultRulePack();
     const pack = loadDefaultRulePack();
     const outcome = runReview({ rawText: CONTRACT, partySide: 'buyer', rulePack: pack });
 
     pack.version = 99;
     pack.rules[0].thresholdDays = 999;
 
-    expect(outcome.rulePack.version).toBe(1);
-    expect(outcome.rulePack.rules[0].thresholdDays).toBe(60);
+    // 快照取的是发布版本（规则包升级后仍要能回放），且必须与界面上被改过的对象脱钩
+    expect(outcome.rulePack.version).toBe(shipped.version);
+    expect(outcome.rulePack.rules[0].thresholdDays).toBe(shipped.rules[0].thresholdDays);
 
     saveReviewRecord(outcome.result, outcome.rulePack, outcome.events, storage);
     const record = getReviewRecord(outcome.result.reviewId, storage);
-    expect(record?.rulePack.version).toBe(1);
-    expect(record?.rulePack.rules[0].thresholdDays).toBe(60);
-    expect(record?.result.ruleVersion).toBe(1);
+    expect(record?.rulePack.version).toBe(shipped.version);
+    expect(record?.rulePack.rules[0].thresholdDays).toBe(shipped.rules[0].thresholdDays);
+    expect(record?.result.ruleVersion).toBe(shipped.version);
+
+    const again = getReviewRecord(outcome.result.reviewId, storage);
+    expect(again?.rulePack.rules[0].thresholdDays).toBe(shipped.rules[0].thresholdDays);
+    expect(pack.rules[0].thresholdDays).toBe(999);
   });
 
   it('A-T08 保存后重新读取并导出，摘要校验通过且场景字段齐全', async () => {

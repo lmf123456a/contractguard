@@ -19,21 +19,51 @@ export interface Clause {
   end: number; // 在 rawText 中的 UTF-16 终点（不包含）
 }
 
-// 类型扩展提案见 docs/types-proposal-employment-rule-kinds.md，纯增量：采购线 5 个 target 与 2 个 kind 原样保留
-export type RuleKind = 'payment_days_max' | 'required_clause' | 'probation_months_max' | 'employee_penalty_flag';
+// 类型扩展提案见 docs/types-proposal-core-review-v05.md（纯增量，旧记录与旧规则包继续可读）
+export type RuleKind =
+  | 'payment_days_max'
+  | 'required_clause'
+  | 'probation_months_max'
+  | 'employee_penalty_flag'
+  | 'amount_consistency'
+  | 'date_logic'
+  | 'clause_balance'
+  | 'statute_ceiling'
+  | 'semantic_cross_check';
 export type RuleTarget =
   | 'payment'
   | 'acceptance'
   | 'delivery'
   | 'breach'
   | 'warranty'
+  | 'price_total'
+  | 'schedule_dates'
+  | 'attachment_manifest'
+  | 'change_rights'
+  | 'exemption'
+  | 'dispute_resolution'
   | 'job_duties_location'
   | 'contract_term'
   | 'wage_remuneration'
   | 'working_hours_leave'
   | 'social_insurance'
   | 'probation'
-  | 'penalty';
+  | 'penalty'
+  | 'non_compete'
+  | 'termination_severance'
+  | 'labor_protection'
+  | 'deposit_documents';
+
+/** 结论来源层：确定性逻辑校验 / 规则引擎 / 语义分析，用于界面标注与审计追溯。 */
+export type FindingSource = 'logic' | 'rule' | 'semantic';
+
+/** 风险性质：明确违法不在本版输出，涉嫌违法统一按 legal_suspect 交人工核对。 */
+export type RiskCategory =
+  | 'legal_suspect'
+  | 'commercial_risk'
+  | 'missing_info'
+  | 'consistency_error'
+  | 'suggestion';
 
 export interface Rule {
   id: string;
@@ -43,8 +73,12 @@ export interface Rule {
   target: RuleTarget;
   thresholdDays?: number; // 仅 payment_days_max 规则使用
   thresholdMonths?: number; // 仅 probation_months_max 规则使用，与天不换算
+  thresholdRatio?: number; // 仅 statute_ceiling / clause_balance 使用，如试用期工资占比 0.8、违约金比率倍数 3
   severity: Severity;
-  basisType: 'internal_policy';
+  /** internal_policy 为企业内部规则；statute_reference 表示结论引用外部法律条文线索，须人工核对现行有效文本。 */
+  basisType: 'internal_policy' | 'statute_reference';
+  /** basisType 为 statute_reference 时的条文线索，仅用于提示核对，界面不得据此宣称「已认定违法」。 */
+  statuteRefs?: string[];
   description: string;
 }
 
@@ -67,6 +101,12 @@ export interface Finding {
   end?: number;
   reason: string;
   suggestion: string;
+  /** 结论来源层；旧记录缺省按规则引擎处理。 */
+  source?: FindingSource;
+  /** 风险性质分类，界面据此区分「涉嫌违法／商业风险／信息缺失／一致性错误／优化建议」。 */
+  riskCategory?: RiskCategory;
+  /** 外部依据线索（法律条文名称+条号），仅代表待核对的线索，不构成违法认定。 */
+  basisRefs?: string[];
 }
 
 export interface ReviewResult {
@@ -78,6 +118,8 @@ export interface ReviewResult {
   ruleVersion: number;
   clauses: Clause[];
   findings: Finding[];
+  /** 各审查层实际执行的检查项数，用于界面声明能力范围；缺省表示旧版本结果。 */
+  coverage?: { logic: number; rule: number; semantic: number };
 }
 
 export interface AuditEvent {

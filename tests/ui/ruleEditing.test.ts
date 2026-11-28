@@ -66,8 +66,9 @@ describe('B-03 规则编辑副本', () => {
       rulePack: saved.pack!,
     });
     expect(after.result.findings.some((f) => f.ruleId === 'R-PAY-001' && f.decision === 'hit')).toBe(false);
-    // 旧审查锁定的快照不受编辑影响
-    expect(before.rulePack.version).toBe(1);
-    expect(after.rulePack.version).toBe(2);
+    // 旧审查锁定的快照不受编辑影响，新版本只在保存草稿时 +1
+    const shipped = loadDefaultRulePack().version;
+    expect(before.rulePack.version).toBe(shipped);
+    expect(after.rulePack.version).toBe(shipped + 1);
   });
 });

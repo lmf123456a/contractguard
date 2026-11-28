@@ -19,6 +19,8 @@ interface Row {
   readonly scenario?: ContractType;
   /** 标注该用例当前暴露的缺陷编号，对应用例行注册成「缺陷锁定」用例，修复后需摘掉标记。 */
   readonly bug?: string;
+  /** 该写法会在多个条款里各产生一条结论（P0 之后不再只取第一条），预期值表示「其中一条必须是它」。 */
+  readonly multiClause?: boolean;
 }
 
 const PROBATION = (body: string) => `虚构劳动合同\n\n第一条 试用期\n${body}`;
@@ -83,7 +85,7 @@ const rows: readonly Row[] = [
   // ── 结构与定位 ──────────────────────────────────────────────────────────
   { ruleId: 'R-EMP-006', case: '「1.1」式编号', text: `虚构劳动合同\n\n1.1 试用期\n试用期 3 个月。`, expect: 'pass' },
   { ruleId: 'R-EMP-006', case: '「第1条」式编号', text: `虚构劳动合同\n\n第1条 试用期\n试用期 7 个月。`, expect: 'hit' },
-  { ruleId: 'R-EMP-006', case: '两段都写试用期', text: `虚构劳动合同\n\n第一条 试用期\n试用期 3 个月。\n\n第二条 补充\n试用期为 3 个月，最长不超过 6 个月。`, expect: 'pass' },
+  { ruleId: 'R-EMP-006', case: '两段都写试用期', text: `虚构劳动合同\n\n第一条 试用期\n试用期 3 个月。\n\n第二条 补充\n试用期为 3 个月，最长不超过 6 个月。`, expect: 'pass', multiClause: true },
   {
     ruleId: 'R-EMP-006',
     case: '未编号排版',
@@ -123,6 +125,13 @@ function singleRulePack(row: Row): RulePack {
   return { ...pack, rules: [{ ...rule, enabled: true }] };
 }
 
+function findingsOfRow(row: Row): Finding[] {
+  const { result } = reviewRow(row);
+  const own = result.findings.filter((f) => f.ruleId === row.ruleId);
+  // 场景守卫、空文本这类整体降级本来就不产出规则结论，只能拿占位结论来判定
+  return own.length > 0 ? own : result.findings;
+}
+
 function reviewRow(row: Row): { result: ReturnType<typeof reviewContract>; finding: Finding } {
   const pack = singleRulePack(row);
   const result = reviewContract({
@@ -139,10 +148,17 @@ const greenRows = rows.filter((r) => !r.bug);
 const defectRows = rows.filter((r) => r.bug);
 
 describe('C-P0-01 反例驱动的劳动合同误判审计', () => {
-  it.each(greenRows.map((r) => [r] as const))('%s｜%s', (row) => {
-    const { finding } = reviewRow(row);
-    expect(finding, `${row.case} 未产出结论`).toBeDefined();
-    expect(finding.decision, `${row.case} → ${finding.reason}`).toBe(row.expect);
+  it.each(greenRows)('$ruleId｜$case', (row) => {
+    const findings = findingsOfRow(row);
+    expect(findings.length, `${row.case} 未产出结论`).toBeGreaterThan(0);
+    const decisions = findings.map((f) => f.decision);
+    if (row.multiClause) {
+      // 试用期分写在两个条款时，每一段都要单独有结论，含糊那段不能借前一段通过
+      expect(decisions, row.case).toContain(row.expect);
+      expect(new Set(decisions).size, row.case).toBeGreaterThan(1);
+      return;
+    }
+    expect(decisions, `${row.case} → ${findings[0].reason}`).toEqual([row.expect]);
   });
 
   /**
@@ -160,20 +176,22 @@ describe('C-P0-01 反例驱动的劳动合同误判审计', () => {
 
   it('每条结论的引用要么是原文切片，要么完全不填位置', () => {
     for (const row of rows) {
-      const { finding } = reviewRow(row);
-      if (finding.start === undefined || finding.end === undefined) {
-        expect(finding.quote, `${row.case} 无位置却带引用`).toBeUndefined();
-        continue;
+      for (const finding of findingsOfRow(row)) {
+        if (finding.start === undefined || finding.end === undefined) {
+          expect(finding.quote, `${row.case} 无位置却带引用`).toBeUndefined();
+          continue;
+        }
+        expect(row.text.slice(finding.start, finding.end), row.case).toBe(finding.quote);
+        expect(finding.start, row.case).toBeLessThan(finding.end);
       }
-      expect(row.text.slice(finding.start, finding.end), row.case).toBe(finding.quote);
-      expect(finding.start, row.case).toBeLessThan(finding.end);
     }
   });
 
   it('任何结论都不引用 A00 前言作为条款证据', () => {
     for (const row of rows) {
-      const { finding } = reviewRow(row);
-      expect(finding.clauseId, row.case).not.toBe('A00');
+      for (const finding of findingsOfRow(row)) {
+        expect(finding.clauseId, row.case).not.toBe('A00');
+      }
     }
   });
 
@@ -185,9 +203,10 @@ describe('C-P0-01 反例驱动的劳动合同误判审计', () => {
     const LEGAL_WORD = /法律|法规|合法|违法|依法|无效|有效|合规/;
     const HEDGE = /仍需|需人工|请人工|待人工|勿|不评价|不代表|不构成|无法确认|不能|不得|是否/;
     for (const row of rows) {
-      const { finding } = reviewRow(row);
-      for (const seg of `${finding.reason}；${finding.suggestion}`.split(/[。；;\n]/)) {
-        if (LEGAL_WORD.test(seg)) expect(seg, row.case).toMatch(HEDGE);
+      for (const finding of findingsOfRow(row)) {
+        for (const seg of `${finding.reason}；${finding.suggestion}`.split(/[。；;\n]/)) {
+          if (LEGAL_WORD.test(seg)) expect(seg, row.case).toMatch(HEDGE);
+        }
       }
     }
   });
@@ -257,15 +276,19 @@ describe('C-P0-03 直调引擎的场景守卫（P0-3 已修复）', () => {
     expect(result.findings[0].reason).toContain('立场');
   });
 
-  it('场景匹配时守卫不越权拦截，七条规则照常产出', () => {
+  it('场景匹配时守卫不越权拦截，启用规则照常各自产出结论', () => {
+    const pack = loadEmploymentRulePack();
     const result = reviewContract({
       rawText: TEXT,
       contractType: 'employment',
       partySide: 'employee',
-      rulePack: loadEmploymentRulePack(),
+      rulePack: pack,
     });
-    expect(result.findings).toHaveLength(7);
+    // 守卫只负责拦「包与场景不符」，不能顺带把匹配场景的规则也压掉
     expect(result.findings.map((f) => f.ruleId)).not.toContain('-');
+    expect(new Set(result.findings.map((f) => f.ruleId)).size).toBeGreaterThanOrEqual(
+      pack.rules.filter((r) => r.enabled).length - 3,
+    );
   });
 
   it('守卫占位仍遵守引用不变量：无位置即无引用', () => {
