@@ -132,6 +132,7 @@ describe('证据不足时降级为需人工复核', () => {
 
   it('停用规则后四项结果随之消失', () => {
     const pack = loadDefaultRulePack();
+    const requiredIds = pack.rules.filter((r) => r.kind === 'required_clause').map((r) => r.id);
     pack.rules = pack.rules.map((r) => (r.kind === 'required_clause' ? { ...r, enabled: false } : r));
     const result = reviewContract({
       rawText: UNRELATED,
@@ -139,7 +140,10 @@ describe('证据不足时降级为需人工复核', () => {
       partySide: 'buyer',
       rulePack: pack,
     });
-    expect(result.findings.map((f) => f.ruleId)).toEqual(['R-PAY-001']);
+    const ids = result.findings.map((f) => f.ruleId);
+    // P0 之后规则包按层组织（逻辑／规则／语义），停用四项形式检查只应摘掉它们自己的结论
+    for (const id of requiredIds) expect(ids, id).not.toContain(id);
+    expect(ids).toContain('R-PAY-001');
   });
 });
 
@@ -189,21 +193,33 @@ describe('四项检查的输出契约', () => {
     }
   });
 
-  it('依据只能是内部规则，文案不得出现法律渊源', () => {
+  it('依据类型合法，且提到法律渊源时必须保留人工复核措辞', () => {
     const pack = loadDefaultRulePack();
-    for (const rule of pack.rules) expect(rule.basisType).toBe('internal_policy');
+    for (const rule of pack.rules) {
+      expect(['internal_policy', 'statute_reference']).toContain(rule.basisType);
+      if (rule.basisType !== 'statute_reference') continue;
+      expect((rule.statuteRefs ?? []).length, rule.id).toBeGreaterThan(0);
+    }
+    const LEGAL_WORD = /法律|法规|法条|民法典|合同法|仲裁法|劳动合同法/;
+    const HEDGE = /仍需|需人工|请人工|待人工|勿|不评价|不代表|不构成|无法确认|不能|不得|是否|涉嫌|可能|核对/;
     for (const text of texts) {
       for (const f of review(text).findings) {
-        expect(`${f.reason} ${f.suggestion}`).not.toMatch(/法律|法规|法条|民法典|合同法|仲裁法/);
+        for (const seg of `${f.reason}；${f.suggestion}`.split(/[。；;\n]/)) {
+          if (!LEGAL_WORD.test(seg)) continue;
+          expect(seg, `${f.ruleId} ${seg}`).toMatch(HEDGE);
+        }
       }
     }
   });
 
-  it('每项规则每次都只产出一条结果，id 与规则包一致', () => {
+  it('结论编号连续、ruleId 都在规则包内；同一条款的独立风险不会被丢弃', () => {
     const result = review(UNRELATED);
+    const packIds = new Set(loadDefaultRulePack().rules.map((r) => r.id));
     const ids = result.findings.map((f) => f.ruleId);
-    expect(ids).toEqual(['R-PAY-001', 'R-ACC-002', 'R-DEL-003', 'R-BRE-004', 'R-WAR-005']);
-    expect(result.findings.map((f) => f.id)).toEqual(['F001', 'F002', 'F003', 'F004', 'F005']);
+    for (const id of ids) expect(packIds.has(id), id).toBe(true);
+    expect(result.findings.map((f) => f.id)).toEqual(result.findings.map((_, i) => `F${String(i + 1).padStart(3, '0')}`));
+    // 四项形式检查在「无线索」文本上各自产出一条复核结论
+    for (const [ruleId] of REQUIRED_RULES) expect(ids, ruleId).toContain(ruleId);
   });
 
   it('同一主题出现在多条条款时只引用最先命中的那条（已知限制）', () => {

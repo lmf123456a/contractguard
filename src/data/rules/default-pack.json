@@ -1,6 +1,6 @@
 {
   "id": "pack-mfg-demo",
-  "version": 1,
+  "version": 2,
   "contractType": "manufacturing_procurement",
   "partySide": "buyer",
   "rules": [
@@ -17,43 +17,184 @@
     },
     {
       "id": "R-ACC-002",
-      "name": "应具备验收条款",
+      "name": "验收条款：存在性、明确性与实质安排",
       "enabled": true,
       "kind": "required_clause",
       "target": "acceptance",
       "severity": "medium",
       "basisType": "internal_policy",
-      "description": "企业内部采购合同模板要求明确约定验收方式与合格标准；未识别到时仅提示人工复核。"
+      "description": "按「第三条 交付」这类整段定位验收主题，再核对是否给出验收期限、标准与单据；同时检查「逾期未提异议视为验收合格」「以甲方内部标准为准」等失权或口径不明安排。存在相关字样不等于检查通过。"
     },
     {
       "id": "R-DEL-003",
-      "name": "应具备交付条款",
+      "name": "交付条款：存在性、明确性与实质安排",
       "enabled": true,
       "kind": "required_clause",
       "target": "delivery",
       "severity": "medium",
       "basisType": "internal_policy",
-      "description": "企业内部采购合同模板要求明确约定交付时间、地点与方式；未识别到时仅提示人工复核。"
+      "description": "定位交付主题所在段落（标题命中优先，付款条款里顺带提到的「到货」不再顶替），核对交付时间、地点、方式；并检查交付时间待定、风险提前转移等安排。"
     },
     {
       "id": "R-BRE-004",
-      "name": "应具备违约责任条款",
+      "name": "违约责任条款：存在性与条款质量",
       "enabled": true,
       "kind": "required_clause",
       "target": "breach",
       "severity": "medium",
       "basisType": "internal_policy",
-      "description": "企业内部采购合同模板要求约定双方违约责任；未识别到时仅提示人工复核。"
+      "description": "除是否存在违约责任表述外，还检查条款质量：放弃解除权、赔偿范围含预期利润等不确定项、失权安排。双方比率是否对等由 R-BAL-008 给出结论。"
     },
     {
       "id": "R-WAR-005",
-      "name": "应具备质量保修条款",
+      "name": "质量保修条款：存在性与实质安排",
       "enabled": true,
       "kind": "required_clause",
       "target": "warranty",
       "severity": "medium",
       "basisType": "internal_policy",
-      "description": "企业内部采购合同模板要求约定质保期与保修责任；未识别到时仅提示人工复核。"
+      "description": "核对质保期、保修责任与缺陷范围是否写明，并检查除外事项是否以「操作不当」等主观表述兜底、质保期是否从出厂而非验收起算。"
+    },
+    {
+      "id": "R-AMO-006",
+      "name": "金额一致性：分项、价税与总价",
+      "enabled": true,
+      "kind": "amount_consistency",
+      "target": "price_total",
+      "severity": "high",
+      "basisType": "internal_policy",
+      "description": "确定性算术核对：数量×单价与行金额、分项合计与汇总金额、不含税价款+税额与价税合计、付款比例与金额、中文大写与小写金额。区分含税与不含税口径，数据不足时只提示「疑似」并交人工核对。"
+    },
+    {
+      "id": "R-DAT-007",
+      "name": "履行时间逻辑：交付·验收·付款先后关系",
+      "enabled": true,
+      "kind": "date_logic",
+      "target": "schedule_dates",
+      "severity": "high",
+      "basisType": "internal_policy",
+      "description": "把日历日期归入签订／交付／验收／付款／质保／生效角色，检查同一角色的矛盾日期、验收早于交付、付款早于验收等顺序冲突，以及相对期限与绝对日期两套口径是否自洽。"
+    },
+    {
+      "id": "R-BAL-008",
+      "name": "双方违约责任均衡性",
+      "enabled": true,
+      "kind": "clause_balance",
+      "target": "breach",
+      "thresholdRatio": 3,
+      "severity": "high",
+      "basisType": "internal_policy",
+      "description": "提取甲乙双方各自的违约金比率与上限并量化对比：比率相差达到阈值倍数、一方有上限另一方无上限、只约束一方的责任，均给出结论。是否构成显失公平由人工认定。"
+    },
+    {
+      "id": "R-CHG-009",
+      "name": "合同变更权是否需协商一致",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "change_rights",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "企业内部基线：变更交付时间、数量、规格应经双方书面协商一致并约定费用与工期分担。检查是否存在单方变更且对方必须配合的安排。"
+    },
+    {
+      "id": "R-EXM-010",
+      "name": "免责范围是否被扩大",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "exemption",
+      "severity": "high",
+      "basisType": "statute_reference",
+      "statuteRefs": [
+        "《民法典》第506条（造成对方人身损害、因故意或重大过失造成财产损失的免责条款无效）",
+        "《民法典》第590条（不可抗力）"
+      ],
+      "description": "检查概括免责（不承担任何责任）、把政策变化或市场波动并入不可抗力等表述。命中仅代表「涉嫌、需核对现行有效文本」，不构成违法认定。"
+    },
+    {
+      "id": "R-DSP-011",
+      "name": "争议解决条款是否可执行",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "dispute_resolution",
+      "severity": "medium",
+      "basisType": "statute_reference",
+      "statuteRefs": [
+        "《仲裁法》第16条、第18条（仲裁协议内容与约定不明）"
+      ],
+      "description": "核对争议解决方式是否唯一、机构或法院是否明确、是否有协商与期限安排；命中「或裁或审」「放弃诉权」等模式时按涉嫌线索提示。"
+    },
+    {
+      "id": "R-ATT-012",
+      "name": "附件引用与附件清单一致性",
+      "enabled": true,
+      "kind": "amount_consistency",
+      "target": "attachment_manifest",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "把正文引用的附件编号与附件清单逐项比对：清单缺项、无清单段落、引用为零时分别给出结论，未随合同签署的附件不应产生约束力。"
+    },
+    {
+      "id": "R-PAY-017",
+      "name": "付款安排：预付比例、节点与扣款权",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "payment",
+      "severity": "high",
+      "basisType": "internal_policy",
+      "description": "企业内部采购基线：除付款期限外，核对预付／定金比例是否过高且无担保、是否先款后货、是否排除以质量索赔扣减或抵销应付款项、质保金与尾款是否写明返还期限与条件。"
+    },
+    {
+      "id": "R-SEM-013",
+      "name": "义务与违约救济是否配对",
+      "enabled": true,
+      "kind": "semantic_cross_check",
+      "target": "breach",
+      "severity": "high",
+      "basisType": "internal_policy",
+      "description": "跨条款关联：合同设定了「应当／必须」类义务，但全文缺少违约金、赔偿或解除等救济手段时提示救济缺失；两者同时存在时说明仍需逐条对应核对。"
+    },
+    {
+      "id": "R-SEM-014",
+      "name": "含税与不含税口径是否跨条款冲突",
+      "enabled": true,
+      "kind": "semantic_cross_check",
+      "target": "price_total",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "跨条款关联：一处用含税口径、另一处用不含税口径时，提示总价、发票与付款金额可能按不同基数计算，需统一并在价格表抬头写明。"
+    },
+    {
+      "id": "R-SEM-015",
+      "name": "仲裁与诉讼是否并存",
+      "enabled": true,
+      "kind": "semantic_cross_check",
+      "target": "dispute_resolution",
+      "severity": "high",
+      "basisType": "statute_reference",
+      "statuteRefs": [
+        "《仲裁法》第5条、第16条、第18条"
+      ],
+      "description": "跨条款关联：分别出现在不同条款的仲裁约定与法院管辖约定会被并列提示，避免单段检查漏掉冲突。"
+    },
+    {
+      "id": "R-SEM-016",
+      "name": "开放表述、主体指代与签署栏",
+      "enabled": true,
+      "kind": "semantic_cross_check",
+      "target": "contract_term",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "跨条款关联：统计「另行协商」「最终解释权」「按有关规定执行」等未落地表述，检查甲方／需方等称呼是否混用，以及是否识别到签署盖章栏。"
+    },
+    {
+      "id": "R-PRC-018",
+      "name": "价格与结算条款：口径、审定权与调整",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "price_total",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "企业内部采购基线：核对合同金额是否写明含税口径与可核对数额，结算金额是否由一方单方面审定为准，价格调整与审计核减是否留有异议程序。仅出现金额字样、或把价款确定权完全交给一方，均不构成形式核对通过。"
     }
   ]
 }

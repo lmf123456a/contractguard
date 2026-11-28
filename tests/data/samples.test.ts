@@ -7,7 +7,7 @@ import {
   sampleGroups,
   samplesForContractType,
 } from '../../src/data/samples/samples';
-import { loadEmploymentRulePack } from '../../src/data/rules/rules';
+import { loadDefaultRulePack, loadEmploymentRulePack } from '../../src/data/rules/rules';
 import { runReview } from '../../src/app/reviewFlow';
 import { modeInfo } from '../../src/components/modes';
 
@@ -35,9 +35,11 @@ describe('演示样例的预期结论', () => {
 
   it('样例 C 对缺失主题只给需人工复核提示', () => {
     const result = findings('sample-incomplete');
-    const warranty = result.findings.find((f) => f.ruleId === 'R-WAR-005');
-    expect(warranty?.decision).toBe('needs_review');
-    expect(result.findings.some((f) => f.decision === 'hit')).toBe(false);
+    for (const ruleId of ['R-ACC-002', 'R-DEL-003', 'R-BRE-004', 'R-WAR-005']) {
+      expect(result.findings.filter((f) => f.ruleId === ruleId).map((f) => f.decision), ruleId).toEqual(['needs_review']);
+    }
+    // 缺失主题一条都不能被标成通过；命中只允许来自「有保证却无救济」这类跨条款核对
+    expect(result.findings.filter((f) => f.decision === 'hit').map((f) => f.ruleId)).toEqual(['R-SEM-013']);
   });
 
   it('样例 D 的「75 个工作日」不按自然日判违规', () => {
@@ -113,21 +115,31 @@ describe('A-P1-05 劳动合同演示样例的预期结论', () => {
     expect(required.every((f) => f.suggestion.includes('人工复核'))).toBe(true);
   });
 
-  it('样例 F 命中两条模拟规则风险并给出原文定位', () => {
+  it('样例 F 命中试用期超限、对劳动者违约金与单方定薪，并给出原文定位', () => {
     const { result } = employmentReview('sample-employment-risk-review');
     const hits = result.findings.filter((f) => f.decision === 'hit');
-    expect(hits.map((f) => f.ruleId).sort()).toEqual(['R-EMP-006', 'R-EMP-007']);
+    expect(hits.map((f) => f.ruleId).sort()).toEqual(['R-EMP-003', 'R-EMP-006', 'R-EMP-007', 'R-EMP-008']);
     expect(hits.find((f) => f.ruleId === 'R-EMP-006')?.quote).toBe('9 个月');
     expect(hits.find((f) => f.ruleId === 'R-EMP-007')?.quote).toContain('20000 元');
-    expect(hits.every((f) => f.severity === 'high')).toBe(true);
+    // 高薪类命中给 medium，触及法定/内部上限的三项给 high
+    expect(hits.filter((f) => ['R-EMP-006', 'R-EMP-007', 'R-EMP-008'].includes(f.ruleId)).every((f) => f.severity === 'high')).toBe(true);
+    for (const f of hits) expect(f.start, f.ruleId).toBeTypeOf('number');
   });
 
   it('样例 F 对未定位到的主题只提示人工复核，不断言条款缺失', () => {
     const { result } = employmentReview('sample-employment-risk-review');
-    const reviews = result.findings.filter((f) => f.decision === 'needs_review');
-    expect(reviews.map((f) => f.ruleId).sort()).toEqual(['R-EMP-004', 'R-EMP-005']);
-    expect(reviews.every((f) => f.start === undefined && f.end === undefined && f.quote === undefined)).toBe(true);
-    expect(reviews.every((f) => f.suggestion.includes('勿据此直接认定条款缺失'))).toBe(true);
+    for (const ruleId of ['R-EMP-004', 'R-EMP-005']) {
+      const list = result.findings.filter((f) => f.ruleId === ruleId);
+      expect(list.map((f) => f.decision), ruleId).toEqual(['needs_review']);
+      expect(list[0].start, ruleId).toBeUndefined();
+      expect(list[0].quote, ruleId).toBeUndefined();
+      expect(list[0].reason, ruleId).toContain('未在文中可靠定位');
+      expect(list[0].suggestion, ruleId).toContain('勿据此直接认定条款缺失');
+    }
+    // 所有「未定位」结论一律不带位置，页面不可能把猜测画成高亮
+    const unlocated = result.findings.filter((f) => f.reason.includes('未在文中可靠定位'));
+    expect(unlocated.length).toBeGreaterThan(0);
+    expect(unlocated.every((f) => f.start === undefined && f.quote === undefined && f.clauseId === undefined)).toBe(true);
   });
 
   it('两份劳动样例走的是劳动者规则包，绝不含采购规则编号', () => {
@@ -172,7 +184,8 @@ describe('A-P1-05 劳动合同演示样例的预期结论', () => {
 // PR #10 审查发现的缺陷：侧栏曾把所有样例统一写进采购通道，
 // 于是「每月 15 日支付上月工资」被采购规则当成付款期限判 pass。点击路径见 tests/app/sample-intake.test.ts。
 describe('按样例落点通道审查时规则包不串线', () => {
-  const PROCUREMENT_PREFIXES = ['R-PAY-', 'R-ACC-', 'R-DEL-', 'R-BRE-', 'R-WAR-'];
+  const PROCUREMENT_IDS = loadDefaultRulePack().rules.map((r) => r.id);
+  const EMPLOYMENT_IDS = loadEmploymentRulePack().rules.map((r) => r.id);
 
   it('每条样例在自己的通道里只拿到本通道的规则', () => {
     for (const sample of contractSamples) {
@@ -182,13 +195,14 @@ describe('按样例落点通道审查时规则包不串线', () => {
         contractType,
         partySide: modeInfo(contractType).partySide,
       });
-      if (contractType === 'employment') {
-        expect(result.rulePackId).toBe('pack-employment-v1');
-        expect(result.findings.every((f) => f.ruleId.startsWith('R-EMP-'))).toBe(true);
-      } else {
-        expect(result.rulePackId).toBe('pack-mfg-demo');
-        expect(result.findings.every((f) => PROCUREMENT_PREFIXES.some((p) => f.ruleId.startsWith(p)))).toBe(true);
+      const own = contractType === 'employment' ? EMPLOYMENT_IDS : PROCUREMENT_IDS;
+      const foreign = contractType === 'employment' ? PROCUREMENT_IDS : EMPLOYMENT_IDS;
+      expect(result.rulePackId).toBe(contractType === 'employment' ? 'pack-employment-v1' : 'pack-mfg-demo');
+      // '-' 是场景/零规则守卫的占位结论，不属于任何通道
+      for (const f of result.findings) {
+        expect(f.ruleId === '-' || own.includes(f.ruleId), `${sample.id} ${f.ruleId}`).toBe(true);
       }
+      expect(result.findings.filter((f) => foreign.includes(f.ruleId))).toEqual([]);
     }
   });
 });

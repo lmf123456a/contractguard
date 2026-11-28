@@ -46,11 +46,12 @@ describe('runReview 集成链路', () => {
   });
 
   it('阈值改为 90 天后付款超期告警消失，且规则版本被记录', () => {
+    const shipped = loadDefaultRulePack().version;
     const before = runReview({ rawText: CONTRACT, partySide: 'buyer' });
-    expect(before.result.ruleVersion).toBe(1);
+    expect(before.result.ruleVersion).toBe(shipped);
 
     const after = runReview({ rawText: CONTRACT, partySide: 'buyer', rulePack: packWithThreshold(90) });
-    expect(after.result.ruleVersion).toBe(2);
+    expect(after.result.ruleVersion).toBe(shipped + 1);
     expect(after.result.findings.some((f) => f.ruleId === 'R-PAY-001' && f.decision === 'hit')).toBe(false);
   });
 
@@ -70,7 +71,7 @@ describe('runReview 集成链路', () => {
     const pack = loadDefaultRulePack();
     const { rulePack } = runReview({ rawText: CONTRACT, partySide: 'buyer', rulePack: pack });
     pack.version = 42;
-    expect(rulePack.version).toBe(1);
+    expect(rulePack.version).toBe(loadDefaultRulePack().version);
     expect(rulePack).not.toBe(pack);
   });
 

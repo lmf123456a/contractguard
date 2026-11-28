@@ -4,7 +4,8 @@ import { parseContract } from '../../src/engine/parser';
 import { reviewContract } from '../../src/engine/reviewer';
 import { loadDefaultRulePack } from '../../src/data/rules/rules';
 import { contractSamples } from '../../src/data/samples/samples';
-import type { ReviewInput, ReviewResult, Rule } from '../../src/types/contract';
+import { declaredStatuteRefs, REF_SHAPE } from './statuteRefs';
+import type { ReviewInput, ReviewResult, Rule, RuleKind } from '../../src/types/contract';
 
 const INCOMPLETE = `第一条 合作内容
 甲方委托乙方加工夹具 40 套。
@@ -27,6 +28,16 @@ const COMPLETE = `第一条 交付
 第五条 违约责任
 违约方承担相应赔偿责任。`;
 
+// 带金额、免责与争议约定的合同：条文线索只会在这类输入上出现，用于核对依据是否全部来自静态声明表。
+const RICH_AMOUNTS = `第一条 金额与价款
+合同总价人民币 320,000 元（不含税 283,186 元，税额 36,814 元），结算金额以甲方审计结果为准。
+
+第二条 责任限制
+货物一经签收，甲方不得以任何理由要求乙方承担任何责任。
+
+第三条 争议解决
+因本合同发生争议，提交北京仲裁委员会仲裁，也可以向人民法院起诉。`;
+
 function review(rawText: string): ReviewResult {
   return reviewContract({
     rawText,
@@ -46,14 +57,64 @@ describe('必备条款检查', () => {
     expect(findings[0].suggestion).toContain('人工');
   });
 
-  it('五项规则齐备时产生对应数量的结果', () => {
-    expect(review(COMPLETE).findings).toHaveLength(5);
+  it('每条启用的存在性/语义规则都有结论，数据核对只在没有可比数据时沉默', () => {
+    const pack = loadDefaultRulePack();
+    const enabled = pack.rules.filter((r) => r.enabled);
+    // 只有依赖合同里具体数字/日期的核对才允许「无数据即无结论」，其余必须给出判定。
+    const ALWAYS_ANSWER: RuleKind[] = ['payment_days_max', 'required_clause', 'clause_balance', 'semantic_cross_check'];
+    const DATA_DRIVEN: RuleKind[] = ['amount_consistency', 'date_logic'];
+    for (const rule of enabled) {
+      expect([...ALWAYS_ANSWER, ...DATA_DRIVEN], `${rule.id} ${rule.kind}`).toContain(rule.kind);
+    }
+
+    const ids = new Set(review(COMPLETE).findings.map((f) => f.ruleId));
+    for (const rule of enabled) {
+      if (DATA_DRIVEN.includes(rule.kind)) continue;
+      // 同一条规则可以多产出（多个条款各自有风险），但至少要有结论
+      expect(ids.has(rule.id), rule.id).toBe(true);
+    }
+    // 这份合同没有金额、争议解决、变更等约定，不得出现 hit，也不得把缺项写成 pass
+    const result = review(COMPLETE);
+    expect(result.findings.some((f) => f.decision === 'hit')).toBe(false);
+    // 三层都必须真的执行并在结果里可见，否则页面无法区分「审过没问题」和「没审」
+    const coverage = result.coverage;
+    expect(coverage, 'coverage').toBeDefined();
+    for (const layer of ['logic', 'rule', 'semantic'] as const) {
+      expect(coverage?.[layer], layer).toBeGreaterThan(0);
+    }
+
+    // 合同给出可比数据时，两类数据核对必须随之产生结论（否则等于从未执行）
+    const MISMATCH = `第一条 金额与价款
+合同总价人民币 100,000 元（不含税 90,000 元，税额 9,000 元）。
+
+第二条 履行期限
+乙方应于 2027 年 1 月 1 日前完成图纸确认，于 2026 年 12 月 30 日前交付样品。`;
+    const busyIds = new Set(review(MISMATCH).findings.map((f) => f.ruleId));
+    for (const rule of enabled.filter((r) => DATA_DRIVEN.includes(r.kind))) {
+      expect(busyIds.has(rule.id), rule.id).toBe(true);
+    }
   });
 
-  it('不虚构法律依据：依据类型只能是内部规则', () => {
-    for (const rule of loadDefaultRulePack().rules) {
-      expect(rule.basisType).toBe('internal_policy');
+  it('不虚构法律依据：依据类型合法，条文线索必须逐字来自静态声明', () => {
+    const pack = loadDefaultRulePack();
+    const declared = declaredStatuteRefs();
+    for (const rule of pack.rules) {
+      expect(['internal_policy', 'statute_reference']).toContain(rule.basisType);
+      if (rule.basisType === 'internal_policy') expect(rule.statuteRefs, rule.id).toBeUndefined();
+      else expect((rule.statuteRefs ?? []).length, rule.id).toBeGreaterThan(0);
     }
+    let checked = 0;
+    for (const text of [COMPLETE, INCOMPLETE, RICH_AMOUNTS]) {
+      for (const f of review(text).findings) {
+        for (const ref of f.basisRefs ?? []) {
+          checked += 1;
+          expect(ref, f.ruleId).toMatch(REF_SHAPE);
+          expect(declared.has(ref), ref).toBe(true);
+        }
+      }
+    }
+    // 至少真的核对到若干条依据，否则本用例等于没跑
+    expect(checked).toBeGreaterThan(0);
   });
 
   it('边界输入不导致崩溃', () => {
@@ -70,7 +131,7 @@ describe('必备条款检查', () => {
     expect(result.reviewId).toMatch(/[0-9a-f-]{36}/);
     expect(Date.parse(result.createdAt)).not.toBeNaN();
     expect(result.rulePackId).toBe('pack-mfg-demo');
-    expect(result.ruleVersion).toBe(1);
+    expect(result.ruleVersion).toBe(loadDefaultRulePack().version);
     expect(result.partySide).toBe('buyer');
   });
 });

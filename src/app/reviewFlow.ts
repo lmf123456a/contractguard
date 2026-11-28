@@ -1,4 +1,4 @@
-import type { AuditEvent, ContractType, PartySide, ReviewInput, ReviewResult, RulePack } from '../types/contract';
+import type { AuditEvent, ContractType, Decision, PartySide, ReviewInput, ReviewResult, RulePack } from '../types/contract';
 import { reviewContract } from '../engine/reviewer';
 import { parseContract } from '../engine/parser';
 import { assertReviewModeSupported, loadDefaultRulePack, loadEmploymentRulePack, validateRulePack } from '../data/rules/rules';
@@ -101,12 +101,28 @@ export function runReview(options: RunReviewOptions): RunReviewOutcome {
 
   const reviewStart = performance.now();
   const result = reviewContract(input);
-  emit('review', 'success', `规则执行完成，产生 ${result.findings.length} 条结果`, {
-    durationMs: Math.round(performance.now() - reviewStart),
-  });
+  const enabledCount = rulePack.rules.filter((r) => r.enabled).length;
+  // 时间轴只渲染 summary 文本，所以「执行了几条规则、三层各产出多少」必须写进摘要，
+  // 否则审计记录只能看出「执行完成」，无法回答升级前那种「明明有 18 条规则却只出 5 条结果」的疑问。
+  emit(
+    'review',
+    'success',
+    `执行 ${enabledCount} 条启用规则，产生 ${result.findings.length} 条结果` +
+      `（确定性 ${result.coverage?.logic ?? 0} · 规则 ${result.coverage?.rule ?? 0} · 跨条款 ${result.coverage?.semantic ?? 0}）`,
+    {
+      durationMs: Math.round(performance.now() - reviewStart),
+      enabledRules: enabledCount,
+      layerLogic: result.coverage?.logic ?? 0,
+      layerRule: result.coverage?.rule ?? 0,
+      layerSemantic: result.coverage?.semantic ?? 0,
+    },
+  );
+  const count = (d: Decision) => result.findings.filter((f) => f.decision === d).length;
   emit('report', 'success', '审查结果已组装为 ReviewResult', {
-    hits: result.findings.filter((f) => f.decision === 'hit').length,
-    needsReview: result.findings.filter((f) => f.decision === 'needs_review').length,
+    hits: count('hit'),
+    needsReview: count('needs_review'),
+    passes: count('pass'),
+    total: result.findings.length,
   });
 
   assignReviewId(events, result.reviewId);

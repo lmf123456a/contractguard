@@ -94,6 +94,26 @@ export function ResultPage({ outcome, reviewedText, rulesChanged = false, onReru
         </div>
       )}
 
+      {result.coverage && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+          <span className="text-slate-500">本次执行：</span>
+          <span className="rounded border border-slate-200 px-2 py-0.5">确定性计算 {result.coverage.logic} 项</span>
+          <span className="rounded border border-slate-200 px-2 py-0.5">规则引擎 {result.coverage.rule} 项</span>
+          <span className="rounded border border-slate-200 px-2 py-0.5">跨条款关联 {result.coverage.semantic} 项</span>
+        </div>
+      )}
+      {result.coverage && result.coverage.semantic === 0 && (
+        <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+          能力受限提示：本次没有执行任何跨条款关联检查（该层规则被停用，或规则包未包含此类规则）。
+          以下结论只覆盖已执行的检查层，<span className="font-medium">不能据此认为合同不存在其他风险</span>。
+        </div>
+      )}
+      {!result.coverage && (
+        <div className="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+          本结果由较早版本的引擎产出（未记录分层执行情况），仅包含规则引擎结论；如需分层覆盖，请重新审查。
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <SourceHighlighter
           rawText={reviewedText}

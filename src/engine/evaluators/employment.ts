@@ -136,11 +136,20 @@ function unlocated(rule: Rule, label: string, extra: string): DraftFinding {
   };
 }
 
+/**
+ * 试用期长度核对按「每一个提到试用期的条款」分别执行。
+ * 旧实现用 `clauses.find` 只取第一条，于是「第二条 试用期六个月」通过后，
+ * 第三条里「技术员岗位试用期 90 天」这类无法与月数阈值比对的写法就再没有结论。
+ */
 export function evaluateProbationMonths(rule: Rule, clauses: Clause[], rawText: string): DraftFinding[] {
-  const clue = clauses.find((c) => PROBATION_HINT.test(c.heading + c.text));
-  if (!clue) {
+  const clues = clauses.filter((c) => PROBATION_HINT.test(c.heading + c.text));
+  if (clues.length === 0) {
     return [unlocated(rule, '试用期', '是否约定试用期及其长度')];
   }
+  return clues.flatMap((clue) => probationDraftsOfClause(rule, clue, rawText));
+}
+
+function probationDraftsOfClause(rule: Rule, clue: Clause, rawText: string): DraftFinding[] {
   const limit = rule.thresholdMonths;
   if (limit === undefined) {
     return [

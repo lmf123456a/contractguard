@@ -142,8 +142,10 @@ describe('付款期限的口径边界', () => {
 
   it('不同条款各自只有一个期限时不误判为多节点', () => {
     const { payment } = paymentFindings(splitClauses, 60);
-    expect(payment.map((f) => f.decision)).toEqual(['pass', 'hit']);
+    // 聚合层按「高风险优先」排序，所以命中结论排在通过之前
+    expect(payment.map((f) => f.decision).sort()).toEqual(['hit', 'pass']);
     expect(new Set(payment.map((f) => f.clauseId)).size).toBe(2);
+    expect(payment.map((f) => f.reason).join()).not.toContain('自然日节点');
   });
 
   it('付款条款引用附件时降级为需人工复核', () => {

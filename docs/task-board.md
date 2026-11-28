@@ -66,12 +66,43 @@
 | A-FREEZE-01 V0.4 功能冻结 | A | Done | 2026-11-28 负责人指示：验收通过后冻结功能。不再新增功能、不改 `src/types/contract.ts`、不新增依赖、不动 `OPEN_MODES` 语义；后续仅允许文档更正、演示材料（A-07）与经批准的 P0 修复。第 10 节 P2 项（`samplesNote` 死属性、#29 无自动化用例等）一律留到赛后。B 的 `src/App.tsx` 窗口已关闭，再改需重新申请 |
 | A-REL-09 V0.4 冻结版本发布与线上一致性验证 | A | Done | 2026-11-28 负责人指示后执行：自 main `c127737` 的构建产物重发 Qoder Sites，沿用原 projectId，actionId `1c453208-da60-4f40-aa26-b048802923b6`、发布操作 `01a21fc9-9623-77cf-b503-f5e4736cd287`，`published: true` / `committed: true` / `readiness: publication_completed`，访问仍 `public`、`lifecycle: active`。**字节级一致性**：线上 `index-CaZc5Xeu.js` 200 / 316,473 B / SHA-256 `e746a9f5…29409eb`、`index-BFcQahi7.css` 200 / 25,070 B / SHA-256 `af985931…c7a740f`，**均与本地 dist 完全一致**；上一版 `index-BNKLrr6E.js` **404**；首页 200 / 57,527 B（含托管水印注入，与本地 485 B 不同属预期）。**线上实测**：DOCX 导入入口 + 折叠样例（#24/#25）、采购 chips 仅 A~D / 劳动仅 E~F（#26）、样例 F 命中 2/需复核 2/通过 3 且高亮偏移 264/405 切片一致、顶栏「查看上次审查结果」在工作台显示并能回到同一份结果（#29）、审计页正常、站外请求 0。文档改动不影响产物（改文档前后两次构建产物名与哈希相同）。详见 [`docs/release-v04-final-acceptance.md`](./release-v04-final-acceptance.md) 第 13 节 |
 
+## V0.5 P0：合同审查核心能力修复与升级（分支 `feature/core-review-upgrade-v05`，基线 `892b599`）
+
+> 任务书：「P0任务：合同审查核心能力修复与升级」——真实工业设备采购合同只出 5 条结论，根因是系统只查条款存在性、不查风险。
+> 完整交付报告：[`docs/p0-core-review-upgrade-report.md`](./p0-core-review-upgrade-report.md)；冻结类型文件的增量提案：[`docs/types-proposal-core-review-v05.md`](./types-proposal-core-review-v05.md)；五个集成接口约定：[`docs/v05-integration-interfaces.md`](./v05-integration-interfaces.md)。
+> **当前状态：代码与测试完成，未提交、未推送、未开 PR、未部署**，等负责人指令。
+>
+> **质量基线（工作区实测，2026-11-28）**：`npm run test` 26 个文件 **381 项**通过；`npm run build` tsc 通过 + `index-CFjKsI0u.js` 414.71 kB（gzip 130.99 kB）+ `index-BFcQahi7.css` 25.07 kB；`npm run lint` 78 文件 0 警告 0 错误。回归 8 场景 72 条人工预期风险：检出 72 / 漏报 0 / 误报 0 / 未对照命中 0 → 召回 1.000、精确 1.000、定位 1.000。同一批用例在 HEAD 代码上跑：**检出 9 / 漏报 63 / 召回 0.125**。集成接缝尚未被页面 import，因此产物哈希与接缝加入前一致（`index-CFjKsI0u.js`），本地链路零影响。
+
+| 任务 | 主责 | 状态 | 证据 / 待办 |
+|---|---|---|---|
+| P0-1 全链路架构审计与根因定位 | A | Review | 七项根因逐条附证据（`docs/p0-core-review-upgrade-report.md` 第一节）；关键取证：HEAD 跑密集合同 6 条结论且 5 阶段事件全 `success`、5 条规则全部有产出 → **「只有 5 项」不是链路丢失，是规则包只有 5 条且维度不足**；全仓 `src/` 无 `fetch`/`XHR`/`WebSocket` → 语义层此前根本不存在 |
+| P0-2 确定性逻辑校验层 | C（A 代写） | Review | 新增 `src/engine/numbers.ts`（阿拉伯+中文数字、大写金额、量级、行项目抽取）、`src/engine/logic/amounts.ts`（分项×数量、价税合计、大写与数字互校、付款比例勾稽、附件清单一致性）、`src/engine/logic/dates.ts`（交付-验收-付款先后与倒挂、起止日期）。密集合同实证：947,000+123,110 ≠ 1,000,500 且与大写不符 → R-AMO-006 命中（`tests/engine/reviewer.test.ts` + 回归 A/H 系列） |
+| P0-3 规则引擎升级（含四点名缺陷） | C（A 代写） | Review | 新增 `src/engine/sections.ts`（「第X条 + 3.1/3.2」合并成段 + 标题命中优先锚定，修 R-DEL-003 错锚付款条款）、`src/engine/patterns/riskPatterns.ts`（514 行风险模式表）、`evaluators/required.ts` 改造（存在性 → 存在性+明确性+实质安排，修 R-ACC-002）、`evaluators/clauseBalance.ts`（双方比率/上限/单方解除权，修 R-BRE-004）、`evaluators/statuteCeiling.ts`（试用期分档、工资 80%、竞业期限、加班上限）。回归测试逐项守：`tests/engine/required.test.ts` 20 项、`tests/engine/reviewer.test.ts` 20 项、`tests/engine/payment.test.ts` 30 项 |
+| P0-4 跨条款关联层（任务书「AI 语义升级」的落地口径） | C（A 代写） | Review | 新增 `src/engine/semantic/crossCheck.ts`（义务无救济、含税口径冲突、仲裁∥诉讼并存、开放表述与签署栏）。**如实说明**：受「纯浏览器、无后端、无 API Key、文本不上传」约束，本层是确定性跨条款规则而非大模型调用，界面与文档统一称「跨条款关联」，不写「AI 审查」；报告第二节记录该取舍 |
+| P0-5 结果聚合、去重与可追溯 | A/C | Review | `src/engine/reviewer.ts` `aggregate()`：只合并真重复（`ruleId+decision+偏移+结论前缀`）、存在性 pass 不吞同条款实质风险、命中→需复核→通过 + 同级按风险等级/原文位置、补 `source`/`riskCategory`、pass 不携带 `severity`。`src/app/reviewFlow.ts`：review 事件摘要与 meta 写明「执行 N 条启用规则，产生 M 条结果（确定性 x · 规则 y · 跨条款 z）」，report 事件补三类计数。测试：`tests/engine/consistency.test.ts` 11 项（含三层之和等于结论数）、`tests/app/modes.test.ts` 14 项（含 V0.4 形状旧规则包仍可加载） |
+| P0-6 结果页展示全部后端结论与能力声明 | B（A 代写） | Review | `src/components/FindingCard.tsx` 层标签 + 风险性质标签 + 「依据线索（需核对现行有效文本，不构成违法认定）」行；`src/pages/ResultPage.tsx` 三层执行计数条、`coverage.semantic === 0` 时 amber 能力受限提示「不能据此认为合同不存在其他风险」、无 `coverage` 的旧结果显式说明；`src/components/RuleEditor.tsx` 新 kind 中文名 + `thresholdRatio` 编辑 + `statuteRefs` 只读。**浏览器实测**：密集合同 33 条结论全部渲染（13 命中/11 需复核/9 通过，与计数之和一致，前端未截断），22 个「定位原文」可用、24 处 `<mark>`，控制台无 error/warning |
+| P0-7 独立回归测试目录与指标体系 | A | Review | 新增 `tests/regression/`（`harness.ts` 判定函数 + 8 个场景 + `metrics.test.ts`）。硬条件：偏移可原样回查、已声明禁用写法零命中；优化目标（内部口径，不对外宣称成果）：召回 ≥0.90、精确 ≥0.85。反编造守卫：`tests/engine/statuteRefs.ts` 用 Vite `?raw` 模块扫描引擎与规则包源码，逐字核对每条结论的 `basisRefs`，`REF_SHAPE` 拦住「《某法》相关规定」这类无法核对的写法 |
+| P0-8 规则包扩容 | C（A 代写） | Review | `pack-mfg-demo` v1 5 条 → **v2 18 条**（修复 R-PAY-001/ACC-002/DEL-003/BRE-004/WAR-005，新增 R-AMO-006、R-DAT-007、R-BAL-008、R-CHG-009、R-EXM-010、R-DSP-011、R-ATT-012、R-PAY-017、R-PRC-018、R-SEM-013~016）；`pack-employment-v1` v1 7 条 → **v2 18 条**（修复 R-EMP-001~005，新增 R-EMP-008~018）。`rules.ts` 加 `RULE_KINDS`/`TARGETS`/`TARGETS_BY_TYPE`/`KINDS_BY_TYPE`/`KIND_TARGETS`/`RATIO_KINDS` 登记表与跨场景复制守卫 |
+| P0-9 冻结类型文件的增量提案 | A 提案，B/C 待追认 | Todo | `src/types/contract.ts` 纯增量（+5 RuleKind、+10 RuleTarget、`Rule.thresholdRatio?`/`statuteRefs?`、`basisType` 加宽、`Finding.source?`/`riskCategory?`/`basisRefs?`、`ReviewResult.coverage?`）。`docs/types-proposal-core-review-v05.md` 第 4 节列出请 B、C 复核的具体位置（`rules.ts` 登记表与 `validateRulePack:163-215`、`reviewer.ts` 的 `default` 分支）。任一字段不接受可单独回退类型改动，不影响其余修复 |
+| P0-10 集成接口①：法律知识库查询接口 | A 定接缝，B 提供实现 | Review | A 侧只声明结构化类型 `LegalKb`（`src/types/integration.ts` 第 1 节），**不 import** B 的 `src/legal/query.ts`，因此本分支在 B 合入前后都能编译。适配器 `src/app/legalBasis.ts` 统一口径：简称→全称、阿拉伯条号→中文条号（`toCnArticleNumber`）、`RISK_TYPE_BY_TARGET` 把引擎 15 个 target 对齐 B 的 19 个 riskType。实测覆盖度：引擎 39 条去重条文线索中 **23 条可在 B 库唯一命中、16 条命中不到**，逐条清单已写进 `docs/v05-integration-interfaces.md` 第 1.3 节交 B 处理。发现并规避 B 侧真实缺陷：`searchLegal` 是**包含**匹配，「第十九条」会同时命中「第二十九条」，A 改为精确等值 |
+| P0-11 集成接口②③：AI 输入输出结构与开关 | A 定契约，C 实现 provider | Review | `AiReviewProvider{ egress, label, review(req), maxInputChars? }` + `AiFindingDraft`（收紧：无 `pass`、无 `basisRefs`，模型自述法条走 `claimedBasisRefs`）。开关 `AiIntegrationProfile{ mode, provider?, consent?, timeoutMs?, kb? }` 默认 `off`：关闭时 provider 调用次数为 0、列表与本地逐条一致（测试锁定）。`egress==='server'` 未同意 → `consent_required` 直接降级；正文超过 `maxInputChars` → **不静默截断再调用**，按 `truncated` 显式声明。超时 `AbortController` + `Promise.race`，provider 挂起不拖住本地结果 |
+| P0-12 集成接口④：本地与 AI 结果合并去重 | A | Review | `mergeAiFindings()` 七条规则（`docs/v05-integration-interfaces.md` 第 4 节）：区间重叠**且**同风险性质/同结论主干才算重复；`pass` 不掩盖 AI 的实质风险；同一条款的独立风险各自保留；折叠时 AI 建议以「（AI 补充：…）」并入而不丢信息；排序为 命中→需复核→通过、同级高风险优先、**同级本地在 AI 之前**、再按原文位置；丢弃条目逐条带中文原因计入 `merge.aiRejected`，不静默过滤。`tests/app/integration.test.ts` 覆盖全部 7 条 + 顺序断言 `['L1','AI-2','AI-1','L3','L2']` |
+| P0-13 集成接口⑤：依据/证据/审计兼容 | A | Review | 三级核验 `verified`（可给链接+核验日期，仍不写「违法」）/`stale`（效力状态变化，警示不给链接）/`unresolved`（库里没有或未注入，明示人工核对，**绝不拼造 URL**）；AI 结论沿用同一偏移不变量 `rawText.slice(start,end)===quote`（实测把 `start` 改成错误偏移后仍被拒绝，不产生错位高亮）；`IntegratedReview.result` 与本地 `outcome.result` 是**同一对象引用**，历史保存、时间轴、SHA-256 导出链路零改动，AI 结论只在旁路 `findings` 与 `coverage.ai`；AI 事件复用冻结的 `stage:'review'` 并把 `aiStatus`/`aiAccepted`/`aiRejected`/`aiEgress` 写入标量 `meta`。**接缝尚未接页面**：`App.tsx` 开关状态与 `ResultPage` 改读 `integrated.findings` 留给集成 PR（等 B 的 KB 与 C 的 provider 到位） |
+
+
 ## 未开始
 
 | 任务 | 主责 |
 |---|---|
 | A-07 演示材料 | A |
 | 两次审查结果差异对比视图 | A/B |
+| I-1 把接缝接进页面（开关 UI + `ResultPage` 读 `integrated.findings` + 保存历史时追加 `integrated.events`） | A（UI 需 B 的页面配合） |
+| I-2 注入 B 的 `searchLegal` / `articlesForRisk`，把第 1.3 节的 16 条未命中条文补齐或明确「不收录」 | B |
+| I-3 按 `AiReviewProvider` 契约交付 provider + 自带假响应单测（不联网） | C |
+| I-4 定「AI 从哪里调用」：Qoder Sites Function + Secret（正文离开浏览器，隐私声明需改写）／浏览器内本地模型／本版把「AI 增强」定义为 C 的本地深度分析模块 | **负责人决策** |
+
+> 协作现状（2026-11-28）：B 的知识库在 `origin/feat/b-legal-kb`（commit `c720807`，10 部法源 / 97 条已核验原文 / 19 类风险映射，10 项测试，**尚未开 PR**）；C 的 AI 模块**尚无分支推送**，`docs/v05-integration-interfaces.md` 第 2 节即为其接口约定。A 侧接缝已按「不重复开发 B/C」原则用结构化类型 + 注入完成，双方合入前本分支照样编译通过。
 
 > B-P1-04 审查结果返回入口已于 2026-11-28 随 PR #29（merge `61075df`）合入 main，移出未开始列表；`src/App.tsx` 修改窗口同步关闭。
 
@@ -99,11 +130,17 @@
 
 ## 已知限制（演示时必须如实说明）
 
-- 条款切分只认「第X条」「1.1」式行首编号（`src/engine/parser.ts:19-20` 的 `HEADING_RE`），其他排版返回 `needs_review`。**2026-11-27 与 DOCX 导入的实际后果**：真实合同常见的「一、」「（一）」「1、」编号在 `HEADING_RE` 里不认，若整篇一个编号都不匹配，`src/engine/reviewer.ts:35` 的 `numbered.length === 0` 守卫会产出一条 `ruleId: '-'` 的占位 `needs_review`，界面显示「未形成有效审查结论」——**不会假装通过**，但演示用 DOCX 必须带「第X条」式编号，否则拿不到逐条结果。
-- 期限数字只认阿拉伯数字，「柒拾伍日」这类中文数字暂不识别。
-- 「工作日」与「自然日」不换算，工作日口径直接转人工复核。
-- 必备条款检查是关键词形式检查，命中只说明「文中有相关表述」，不代表条款完整合法。
-- 审查模式：比赛版开放「制造业采购合同 + 采购方立场」与「劳动合同 + 劳动者立场」（`OPEN_MODES`，2026-11-23 集成 PR 开启）。供应商立场无专属规则包，`runReview` 直接拒绝，改规则包立场标签不能绕过；采购与劳动规则在运行时互相隔离，混包直接拒绝，绝不套用对方规则。劳动规则依据仍是模拟企业内部规则，非法律法规。
+- 条款切分只认「第X条」「1.1」式行首编号（`src/engine/parser.ts:19-20` 的 `HEADING_RE`），其他排版返回 `needs_review`。**2026-11-27 与 DOCX 导入的实际后果**：真实合同常见的「一、」「（一）」「1、」编号在 `HEADING_RE` 里不认，若整篇一个编号都不匹配，`src/engine/reviewer.ts` 的 `numbered.length === 0` 守卫会产出一条 `ruleId: '-'` 的占位 `needs_review`，界面显示「未形成有效审查结论」——**不会假装通过**，但演示用 DOCX 必须带「第X条」式编号，否则拿不到逐条结果。**V0.5 改善**：父标题「第三条 交付」与其 3.1/3.2 子条款现由 `src/engine/sections.ts` 合并成一个检查段，主题锚定改为「标题命中 ≫ 正文顺带提及」打分，不再出现「把付款条款里的『验收合格后』当成验收条款」的错锚；但中文序号编号仍不支持。
+- 期限数字：付款天数仍只认阿拉伯数字，「柒拾伍日」不识别。**V0.5 已扩**：大写金额（壹佰万零伍佰元整）已参与金额勾稽与「大小写不一致」判定，「元/万元」量级不换算、量级可疑时转人工复核。
+- 「工作日」与「自然日」不换算，工作日口径直接转人工复核（V0.5 会同时给出「口径不明」与「90 个自然日超阈」两条独立结论，不再二选一）。
+- ~~必备条款检查是关键词形式检查~~ **V0.5 已改**：`required_clause` 从「命中字样即通过」升级为「存在性 + 明确性 + 实质安排」——单方标准、随时复检且次数不限、无整改期限、设定义务却无救济，都会给出独立结论；同一条款的 pass 不再掩盖实质风险。仍须如实说明：这是模式匹配，**不代表条款完整合法**，命中只说明「文中有相应表述且安排可执行性存疑」，最终定性仍需人工。
+- **「跨条款关联」不是大模型**（V0.5）：第三层是本项目自研的确定性跨条款分析（义务↔救济、含税口径冲突、仲裁∥诉讼并存、开放表述与签署栏），不调用任何外部模型、不上传文本。它能覆盖已预设的关联模式，**不能**理解自由文本的隐含语义；未覆盖的语义风险由 `coverage.semantic` 计数与界面能力受限提示如实暴露，绝不把未审查的内容标记为安全。
+- **法律依据只是线索，不是认定**（V0.5）：`statute_reference` 规则的条文号全部静态声明在 `src/engine/patterns/riskPatterns.ts`、执行器与规则包 JSON 里，运行时不拼接、不生成；项目不内置条文文本，也不判断时效与司法解释适用。所有 `legal_suspect` 结论必须人工核对现行有效文本，界面固定显示限定语，本版绝不输出「已认定违法」。普通商业风险（付款期限偏长、验收无期限、双方不对等）标为 `commercial_risk` / `consistency_error`，`basisType` 为 `internal_policy`。
+- **回归指标是自评口径**（V0.5）：`tests/regression/` 的 8 场景 72 条预期风险由本项目人工撰写，判定函数允许几种等价表述（放宽片段会让召回率虚高）；90%／85% 是内部优化目标，**不是对外宣称的成果**。V0.4 基线召回 0.125 与 V0.5 的 1.000 用同一份清单、同一套判定函数测得，B、C 可直接复核或加严。
+- **劳动通道的确定性层偏薄**（V0.5）：只有 R-EMP-015 一条数值核对（劳动报酬大小写/分项一致），无可比数额时不产出，因此样例 F 与四个劳动回归场景显示「确定性计算 0 项」——这是如实显示，不是缺陷掩盖。
+- **AI 增强尚未真正可用**（V0.5，2026-11-28）：接口、开关、校验、合并、降级与 31 项契约测试都在本分支，但**没有任何页面 import 这条链路**（构建产物哈希与接缝加入前一致即为证据），且 C 的 provider 未推分支。当前版本对外仍是「本地三层审查」，界面不得出现「AI 已审查」字样。更根本的阻塞是**部署形态**：站点是纯静态托管，AGENTS.md 与 V0.1 规范都禁止把 API Key 放进前端源码或浏览器可读环境变量，而「文本只在浏览器本地处理、不上传」是已写进 README 与结果页的隐私承诺——要接外部模型就必须选一条路线（见上表 I-4），这属负责人决策，不由 A 单方面改写隐私声明。
+- 与 B 的知识库对接口径存在**已量化的缺口**（V0.5）：引擎 39 条条文线索中 16 条在 B 的 97 条原文里命中不到（4 条法律未收录 + 12 条条文未收录），未命中一律按 `unresolved` 显示「未能在法律知识库中核验」，不给链接、不冒充已核验；另需注意 B 的 `searchLegal` 对 `lawName`/`article` 是包含匹配，A 侧已改精确等值以免「第十九条」误配「第二十九条」，建议 B 收口。
+- 审查模式：比赛版开放「制造业采购合同 + 采购方立场」与「劳动合同 + 劳动者立场」（`OPEN_MODES`，2026-11-23 集成 PR 开启）。供应商立场无专属规则包，`runReview` 直接拒绝，改规则包立场标签不能绕过；采购与劳动规则在运行时互相隔离，混包直接拒绝，绝不套用对方规则。~~劳动规则依据仍是模拟企业内部规则~~ **V0.5**：劳动包已挂《劳动合同法》第9/19/20/23/24/36/41/44/54 条等可核验线索，但仍是「依据线索 + 人工核对」口径，不构成违法认定；采购包多数规则仍是 `internal_policy`（企业内部模板要求）。
 - 规则包必须声明 `contractType` 与 `partySide`，运行时校验不通过即阻止审查；界面必须显示所用规则包名称与版本，不能声称已适配所有立场。
 - 审计历史存于本机 localStorage（键 `contractguard.audit.v1`，上限 50 条），不保存完整合同原文、不同步云端；换电脑或无痕模式看不到历史。
 - 导出 JSON 的 SHA-256 摘要只能证明「导出后文件未被改动」，不是法律意义上的可信存证，也不防导出前的伪造。摘要范围为整条记录（含事件与规则包快照），**不含外层导出时间戳 `exportedAt`**。
@@ -113,3 +150,4 @@
 - DOCX 纯文本化会丢掉 Word 里的排版语义（分栏、文本框、脚注、批注、修订痕迹、表格结构以外的对齐关系），提取出的正文顺序不保证与视觉阅读顺序完全一致；因此导入后界面要求用户**人工确认正文完整**再审查，审查结论仍以粘贴/导入的那段文本为准。
 - `src/components/ContractInput.tsx` 的 `samplesNote` 属性在 PR #26 删除过期提示后已无调用方传入，属实际无效的死属性（P2，归 B）：下次改动该组件时可一并清掉，勿在演示前单独为此开 PR。
 - 线上版本已对齐冻结版本：2026-11-28 发布 `c127737` 的构建（`index-CaZc5Xeu.js` + `index-BFcQahi7.css`），DOCX 导入、样例通道过滤、审计筛选修复、上次结果入口、20 MB 解压上限**全部在线上**，线上字节与本地 dist 一致（A-REL-09）。此前「线上落后于 main」的限制已解除；后续若再改动源码，须重新走三件套 + 重发 + 线上取证流程。
+- **V0.5 P0 升级尚未上线、尚未合入**：全部改动只在本地分支 `feature/core-review-upgrade-v05` 的工作区，未提交、未推送、未开 PR（等负责人指令）。线上与 `main` 仍是 V0.4 冻结版（采购 5 条 / 劳动 7 条规则，无三层链路）。演示若要用升级后的能力，必须跑本地 `npm run dev`，不能引用公网地址；公网版本仍是 6 条结论那份，演示时需说明差异。
