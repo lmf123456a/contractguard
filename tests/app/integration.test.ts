@@ -366,6 +366,23 @@ describe('接口二与接口四：AI 结论的输入校验、合并与去重', (
     expect(folded?.suggestion).toContain('AI 补充');
   });
 
+  it('折叠时模型谎称的法条也要留在卡面上，不能随结论一起消失', () => {
+    const fabricated: AiFindingDraft = {
+      ...span('试用期为九个月'),
+      reason: '试用期超过法定上限',
+      suggestion: '按第十九条核对',
+      riskCategory: 'legal_suspect',
+      claimedBasisRefs: ['《中华人民共和国数据安全法》第二十一条'],
+    };
+    const { findings, report } = mergeAiFindings(LOCAL, [fabricated], RAW, NO_CALL_PROVIDER, profile);
+    expect(report.aiFoldedIntoLocal).toBe(1);
+    const folded = findings.find((f) => f.id === 'L1');
+    // 未核验的线索只披露、不进入依据，也不给官方链接
+    expect(folded?.aiProvenance?.unverifiedClaims).toEqual(['《中华人民共和国数据安全法》第二十一条']);
+    expect(folded?.basisRefs).toEqual(['《劳动合同法》第19条']);
+    expect(folded?.source).toBe('rule');
+  });
+
   it('同一条款的存在性「通过」不掩盖 AI 提出的实质风险', () => {
     const againstPass: AiFindingDraft = { ...span('第二条 违约'), reason: '违约条款只约束乙方', suggestion: '补充对等约定', riskCategory: 'commercial_risk' };
     const { findings, report } = mergeAiFindings(LOCAL, [againstPass], RAW, NO_CALL_PROVIDER, profile);

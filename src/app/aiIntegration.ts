@@ -193,6 +193,15 @@ export function mergeAiFindings(
       if (incoming.basisRefs?.length) {
         sameRisk.basisRefs = [...new Set([...(sameRisk.basisRefs ?? []), ...incoming.basisRefs])];
       }
+      // 未能核验的条文线索同样要留下痕迹：折叠只表示「同一个风险不重复列卡」，
+      // 不代表模型没有谎称过依据。静默丢掉会让读者以为这条结论只有本地规则来源，也掩盖了模型在编造法条。
+      const claims = incoming.aiProvenance?.unverifiedClaims;
+      if (claims?.length) {
+        sameRisk.aiProvenance = {
+          provider: incoming.aiProvenance!.provider,
+          unverifiedClaims: [...new Set([...(sameRisk.aiProvenance?.unverifiedClaims ?? []), ...claims])],
+        };
+      }
       return;
     }
     aiAccepted += 1;
