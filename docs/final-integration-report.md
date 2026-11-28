@@ -1,0 +1,180 @@
+# ContractGuard V0.5 最终集成报告（A）
+
+- 集成分支：`feature/final-integration-v05`（本地，尚未推送）
+- 基线：`origin/main` = `c720807`（B 的法律知识库 P0）；V0.4 冻结点 = `892b599`
+- 本报告所有数字均来自本次实际执行的命令与浏览器操作，未接入的能力一律不写「已支持」。
+- 核验时间：2026-11-28
+
+## 1. B / C 交付物审查结果
+
+| 交付物 | 来源 | 审查结论 | 处理 |
+| --- | --- | --- | --- |
+| 法律知识库（10 部法源 / 97 条核验原文 / 19 类风险映射 + `src/legal` 查询模块） | B，已在 `origin/main`（`c720807`） | `npm run verify:legal` 通过：`laws=10 articles=97 risks=19`；条文含 `status`、`effectiveDate`、`sourceUrl`、`verifiedAt`，可支撑「官方来源」展示 | 已接入，唯一注入点 `src/app/legalKb.ts:14`；查询接口保持 B 的原样，未改名 |
+| PR #33 独立 AI 增强模块（`src/ai-review/` + `server/ai-review-server.ts`） | C，分支 `feat/c-ai-review`，GitHub 状态 **OPEN** | 服务端调用、Prompt 构造、JSON 解析、原文逐字校验、法条白名单、超时与降级、密钥管理均实现且可用；**合同正文中的提示词注入已有围栏**（`buildMessages` 每次调用生成不同围栏、正文声明为数据、法条白名单排在正文之前，见 `tests/ai-review/server-hardening.test.ts:185` 起） | 已合并进集成分支（merge `e14bd74`）并追加加固提交（`eaef3d2` + 本次 2 处修复），详见 §2 |
+| PR #32 独立法律知识库（自称 740 条 / 40 类风险映射） | C，分支 `feat/c-legal-kb`，GitHub 状态 **OPEN** | 与 B 库为**两套并行数据**，条号书写、效力字段与查询接口均不同；全量替换会影响当前交付 | **按指示暂缓合并**，未并入、未叠加条数，界面与报告中不宣传为已支持能力；独立成果保留在 C 的分支 |
+
+## 2. PR #33 审查中发现并修复的问题
+
+| 问题 | 证据 | 修复 |
+| --- | --- | --- |
+| 请求体持续超限时先 `req.destroy()` 再发响应，客户端拿到连接重置而不是 413，前端无法区分「正文太大」和「服务不可用」 | 桩上游 + 真实代理，5.7MB 正文：修复前 `HTTP 100` 且无响应体 | `server/ai-review-server.ts:294` 只拒绝不抢先断开，`res.once('finish', …)` 写完后断开；错误码改用 `text_too_long`。修复后 1.2MB / 5.7MB 均返回 `HTTP 413 {"status":"error","error":{"code":"text_too_long"}}`，随后正常调用仍 200 |
+| 代理自身 5xx 且响应体不是约定结构（例如 vite 转发失败返回纯文本）被标成「AI 返回结构不符合约定」 | 浏览器实测：未启动代理时结果为「返回不可用」 | `src/app/aiProvider.ts:229` 起，500/502/503/504 且结构非法一律降级为「调用失败：AI 审查服务不可用，请确认代理服务已启动」；400 一类的结构非法仍报「不符合约定」 |
+| AI 结论折叠进本地卡片时丢弃模型谎称的法条 | 已在上一个提交修复 | `6176915`：折叠后仍在卡面保留「未能核验的法条」披露 |
+
+已核对通过、无需改动的部分：密钥只从 `CG_LLM_API_KEY` 读取（`configFromEnv` 缺项即拒绝启动，错误信息不含密钥值）；`/api/health` 只回模型名、provider 主机与知识库条数；访问令牌用 `timingSafeEqual` 常量时间比较；未配置白名单时不下发任何 CORS 头；绑定非本机地址却无令牌时拒绝启动。
+
+## 3. 实际合并与提交记录
+
+`origin/main..HEAD` 共 10 个提交（含 2 个 merge）：
+
+```
+6176915 fix(app): AI 结论折叠进本地卡片时保留「未能核验的法条」披露
+9527960 fix(engine): 试用期工资的比例写法按 80% 下限实算，分句窗口不再串句
+a643d47 fix(engine): 识别「最长可延至 N 日」上限写法并披露跨条款账期冲突
+eaef3d2 fix(server): AI 代理加固——令牌鉴权、主动限流、包体上限与提示注入围栏
+d05caf5 feat(integration): 混合审查链路落地（AI 开关、结果聚合、法条核验与来源标识）
+e14bd74 Merge remote-tracking branch 'origin/feat/c-ai-review'   ← C 的 PR #33
+f434b1f Merge branch 'feature/core-review-upgrade-v05'           ← A 的 P0 引擎修复
+eacee0a feat(ai-review): 独立 AI 增强审查模块（服务端 LLM 代理 + 原文/法条双校验）
+1f7ec48 feat: 定稿 V0.5 五项集成接口（知识库／AI 契约／开关／合并去重／审计兼容）
+ebfe24b feat: V0.5 P0 合同审查核心能力修复与三层链路升级
+```
+
+本次报告之前的未提交改动见 §4。
+
+## 4. 本轮修改文件清单
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/engine/logic/amounts.ts` | 具名附件引用（`附件《质保卡》约定：…`）计入附件核对，不再误报「未识别到任何附件引用」 |
+| `src/engine/semantic/crossCheck.ts` | 跨条款附件引用识别同上（`REF_RE`），引用位置可切回原文 |
+| `src/audit/types.ts` | 新增 `AiAggregate` / `RecordedResult`：历史记录承载合并后的结论列表与各层计数（冻结的 `ReviewResult` 不改） |
+| `src/audit/history.ts` | `saveReviewRecord` 接受可选 AI 聚合层并统一补齐结论来源层；纯本地记录形状不变 |
+| `src/pages/ResultPage.tsx` | 保存的是用户当时看到的合并列表（含 AI 补充项、`coverage.ai`、丢弃统计）；关闭态新增「AI 增强未启用 · 正文未离开本机」；AI 状态短标签改由 `aiIntegration` 统一导出 |
+| `src/pages/AuditHistoryPage.tsx` | 记录行展示 AI 增强条数、状态、实际调用的模型名与丢弃条数 |
+| `src/app/aiIntegration.ts` | 导出 `AI_LAYER_LABEL`（结果页与历史页共用，避免同一状态两处写法不同） |
+| `src/app/aiProvider.ts` | 代理不可达与结构非法分档报告 |
+| `tests/engine/consistency.test.ts` | 新增 2 例：具名附件引用及其与清单一致的场景 |
+| `tests/app/integration.test.ts` | 新增 2 例：合并结果写入历史、导出摘要覆盖 AI 统计字段 |
+| `tests/app/aiProvider.test.ts` | 新增 2 例并调整 2 例：5xx 不可达 / 网关错误 / 结构非法的降级口径 |
+| `tests/ai-review/server-hardening.test.ts` | 新增 1 例：超限上行仍拿到 413 且服务随后仍可用 |
+| `tests/ui/auditView.test.ts` | 夹具改用 `RecordedResult`（记录列表形状变更） |
+| `server/ai-review-server.ts` | 见 §2 第一行 |
+
+## 5. 最终系统架构
+
+```
+浏览器（唯一入口 src/App.tsx）
+├─ src/engine/            本地确定性三层：logic → rule → semantic（+ coverage 计数）
+│  └─ src/data/rules/     pack-mfg-demo（采购）、pack-employment-v1（劳动）
+├─ src/legal/ (B)  ── src/app/legalKb.ts ── src/app/legalBasis.ts   条文核验与官方来源
+└─ src/app/aiIntegration.ts  开关 / 授权 / 超时 / 校验 / 合并 / 能力声明
+                 │ （仅在用户开启且同意后）
+                 ▼  POST /api/ai-review（同源相对路径，无密钥）
+      Node 代理 server/ai-review-server.ts  ── 环境变量 CG_LLM_* ──▶  第三方模型
+                 │  src/ai-review：JSON 解析 + 原文逐字校验 + 法条白名单
+                 ▼
+      结构化结论 → A 侧二次核验（知识库）→ 与本地结论合并 → 统一报告 / 审计 / 导出
+```
+
+## 6. 本地规则覆盖范围（实测）
+
+| 规则包 | 规则数 | 启用 | 检查目标 | 规则种类 |
+| --- | --- | --- | --- | --- |
+| `pack-mfg-demo`（企业采购，采购方立场） | 18 | 18 | 12 | 6 |
+| `pack-employment-v1`（劳动合同，劳动者立场） | 18 | 18 | 11 | 7 |
+| 合计去重 | 36 | 36 | — | 9 种 `kind` |
+
+9 种判定器覆盖：账期上限、必备条款、金额一致性、日期逻辑、条款失衡、跨条款关联、试用期月数、对劳动者违约金、法定上限（试用期／工资比例／竞业限制／工时加班／解除补偿）。无法可靠判定时一律 `needs_review` 并说明缺哪一项数据；条款存在不等于条款合法合理（存在性 `pass` 与实质风险 `hit` 可在同一条款并列）。
+
+## 7. 实际使用的知识库规模
+
+- 已接入并参与核验：**97 条条文 / 19 类风险映射 / 10 部法源**（`npm run verify:legal` 与 `/api/health` 返回一致：`{"kb":{"articles":97,"riskTypes":19}}`）。
+- 「官方来源」链接只来自库内 `sourceUrl`，未核验成功的条文一律标「未能核验」，不拼 URL。
+- C 的 740 条库**未接入**，不计入能力，界面与报告中不得表述为「支持 740 条」。
+
+## 8. 真实 API 联调结果
+
+- **未执行真实模型联调**：本环境没有可用的模型服务密钥，按指示不使用虚假密钥冒充真实调用。
+- 已完成的等价验证（受控环境，非真实模型证据）：真实 Node 代理进程 + 桩上游（`test-output/stub-upstream.mjs`，OpenAI 兼容 `/chat/completions`）+ 浏览器真实点击链路。结果：
+  - 正常返回：浏览器显示「AI 增强 2 条（已完成 · AI 增强审查服务（第三方模型） · stub-local）」，能力声明「新增 2 条、并入本地结论 1 条、丢弃 0 条无法核验的结论」，保存的历史记录含 19 条结论（17 本地 + 2 AI）、`coverage.ai=2`、AI 溯源与时间轴事件。
+  - 上游超时（`CG_LLM_TIMEOUT_MS=5000`）→ 代理 `HTTP 502 {"code":"timeout"}`；上游返回非 JSON → `502 invalid_json`；上游 401 → `502 auth`；缺令牌 / 错令牌 → `401`；未授权跨源预检 → `404`；超限上行 → `413 text_too_long`。
+  - 代理未启动时浏览器显示「AI 审查服务不可用」+「AI 增强部分未完成，不能据此认为合同不存在其他风险」，本地三层结论逐条保留。
+- 真实联调开关已备好：导出三个环境变量后执行 `npm run test:ai-live`（`tests/app/ai-live.test.ts` 会自起代理进程并跑完整链路，无密钥时自动跳过，`npm run test` 因此始终无网络、可重复）。
+
+## 9. 自动化测试结果
+
+```
+npm run test   →  Test Files 30 passed | 1 skipped（ai-live 需密钥）   Tests 474 passed | 1 skipped
+npx tsc -b     →  无输出（通过）
+npm run lint   →  Found 0 warnings and 0 errors（97 文件）
+npm run build  →  ✓ built，dist/assets/index-DRGVM90C.js 527.44 kB / gzip 156.96 kB
+npm run verify:legal → laws=10 articles=97 risks=19 全部通过
+```
+
+内置回归门禁（`tests/regression/metrics.test.ts`，8 个场景 / 72 个标注风险点）：
+
+- 检出 72 / 漏报 0 / 确认误报 0 → 召回率 1.00（目标 ≥0.90）、精确率 1.00（目标 ≥0.85）、原文定位准确率 1.00（硬条件 =1.00）。
+- 该指标只描述**回归集自身**，不代表任意合同的泛化能力；独立样例的实测结果见 §10。
+- 无任何针对固定样例硬编码的分支：样例文本只出现在测试夹具中，判定全部来自引擎实算（阈值可从规则中心改，改阈值即改结论，见 `tests/engine/employment.test.ts:219`）。
+
+## 10. 独立合同验收（12 项）
+
+| # | 场景 | 结论 | 证据 |
+| --- | --- | --- | --- |
+| 1 | 高风险工业设备采购（`test-output/e2e-01`） | 命中 3（高 2 / 中 1）+ 需复核 9 + 通过 8；抓到预付 90% 无担保（L10）、交付时间不确定（L14）、逾期未异议视为验收合格（L18） | 引擎实算输出 |
+| 2 | 正常采购合同（`e2e-02`） | **命中 0**，仅 6 条需人工复核（金额分项缺失、无签署栏等）+ 通过 11 → 无过报 | 引擎实算输出 |
+| 3 | 跨条款冲突采购（`e2e-03`） | 付款账期两口径被抓出（L22：正文「30 日内支付」vs 补充条款「最长可延至 180 日」，且「以收到下游回款为准」按不确定限定词转人工）；具名附件无清单被抓出（本轮新增）。**漏报 2 处**，见 §12 | 引擎实算输出 |
+| 4 | 明显违法劳动合同（`e2e-04`） | 命中 8（高 7 / 中 1）+ 需复核 7：试用期 9 个月超上限、试用期工资 60% 低于 80%、以补贴代替社保、入职押金、解除不付经济补偿、竞业 3 年超上限、岗位单方调整、特殊工时未审批 | 引擎实算输出 |
+| 5 | 正常劳动合同（`e2e-05`） | **命中 0** + 通过 12，仅 6 条数据缺失类需复核 → 无过报 | 引擎实算输出 |
+| 6 | AI 关闭 | 不调用任何 provider（`tests/app/integration.test.ts:251` 断言 `provider.calls === 0`）；页面显示「AI 增强未启用 · 正文未离开本机」；保存的记录不含 `ai` 字段，与 V0.4 形状一致 | 单测 + 浏览器 |
+| 7 | AI 真实调用 | **未完成**（无密钥），等价链路见 §8 | — |
+| 8 | AI 超时与失败 | 超时 502/`timeout`、上游异常 502/`auth`、非法 JSON 502/`invalid_json`；浏览器侧本地结论逐条保留 + 能力受限声明 | curl + 浏览器 |
+| 9 | 法条引用异常 | 模型引用 `lct:九百九十九`、`mfd:九千` → 代理移除并强制转人工；结论卡只出现经 B 库核验的「中华人民共和国劳动合同法第二十四条」 | 桩上游实测 |
+| 10 | 原文定位异常 | 模型伪造 quote 与越界偏移 → 代理逐字校验丢弃并计数；引用在正文重复出现时接缝层拒绝，不做「保留文字去掉引用」的降级 | 桩上游 + `tests/app/integration.test.ts:341` |
+| 11 | 历史记录与审计导出 | 保存 19 条（含 2 条 AI）、`coverage.ai=2`、时间轴含「AI 增强层：新增 2 条，并入 1 条，丢弃 0 条」；导出 → 「校验通过：1 条记录的 SHA-256 摘要与内容一致」；把 `ai.merge.aiAccepted` 改成 99 后 → 「校验失败：摘要与记录内容不一致」；条款正文已脱敏 | 浏览器 |
+| 12 | 合同场景切换 | 采购 → 劳动：规则包由 `pack-mfg-demo v2` 变 `pack-employment-v1 v2`、样例列表 A–D 变 E–F、旧正文清空，重跑无串线；规则中心、自定义规则、双合同对照入口均正常 | 浏览器 |
+
+## 11. 部署状态与需要负责人执行的操作
+
+- **公开版本（纯本地审查）**：V0.4 已在线上（`docs/release-v04-final-acceptance.md` 记录字节级一致）。V0.5 的 `dist` 已在本地构建成功，**尚未发布**——发布属于对外可见动作，等负责人确认。
+- **AI 增强版本**：需要常驻 Node 进程（或等价的站点函数）持有模型密钥，**尚未部署**。当前 `npm run ai:server` 可在本机受控环境真实运行（本报告 §8 即该形态）。
+- 需要负责人提供的变量（服务端环境变量，**绝不写入源码、GitHub、日志或 `VITE_` 前端变量**）：
+
+  | 变量 | 必需 | 说明 |
+  | --- | --- | --- |
+  | `CG_LLM_BASE_URL` | 是 | 模型服务基址（OpenAI 兼容，代理自行拼 `/chat/completions`） |
+  | `CG_LLM_API_KEY` | 是 | 模型密钥，只存在于服务端环境 |
+  | `CG_LLM_MODEL` | 是 | 实际调用的模型名，代理回传后写进界面与审计 |
+  | `CG_AI_ACCESS_TOKEN` | 对外提供服务时必需 | 代理自身的访问令牌（不是模型密钥）；绑定非本机地址而未配置时代理拒绝启动 |
+  | `CG_AI_ALLOWED_ORIGINS` | 跨源部署时必填 | 逗号分隔的页面来源白名单，留空即只接受同源 |
+  | `CG_LLM_TIMEOUT_MS` / `CG_LLM_MAX_RETRIES` / `CG_LLM_MAX_TOKENS` | 否（默认 20000 / 1 / 4096） | 单次超时、重试次数、输出上限 |
+  | `CG_AI_BUDGET_MS` | 否（默认 45000） | 服务端最坏耗时预算，必须 ≥ 超时×(重试+1)+退避，否则启动即报错 |
+  | `CG_AI_REVIEW_HOST` / `CG_AI_REVIEW_PORT` | 否（默认 127.0.0.1 / 8787） | 监听地址与端口 |
+  | `CG_AI_RATE_LIMIT_MAX` / `CG_AI_RATE_LIMIT_WINDOW_MS` | 否（默认 10 / 60000） | 主动限流：同一来源窗口内最多 N 次，超限返回 429 + `Retry-After` |
+  | `VITE_AI_REVIEW_ENDPOINT` | 仅前端跨源部署时 | 代理端点地址；**留空即表示未接入，界面只显示「未接入服务」，不假装可用** |
+
+  操作步骤：① 提供一个 OpenAI 兼容的模型服务地址与密钥；② 服务端配置上表 3 个必需变量 + `CG_AI_ACCESS_TOKEN`，执行 `npm run ai:server`；③ 前端按部署形态决定 `VITE_AI_REVIEW_ENDPOINT`（同源部署可留空走 vite 代理/站点函数）；④ 执行 `CG_LLM_BASE_URL=… CG_LLM_API_KEY=… CG_LLM_MODEL=… npm run test:ai-live` 取得真实联调证据；⑤ 确认后再推送分支、合并 PR #33 并发布。
+
+## 12. 尚未完成、已知限制与回滚
+
+未完成：
+
+1. 真实模型联调（§8）与 AI 服务的公网部署（§11）——需要负责人提供密钥与部署授权。
+2. PR #32 的 740 条知识库合并（按指示暂缓，保留为独立成果）。
+3. PR #33 的 GitHub 合并：分支内容已并入本地集成分支，GitHub 上的 PR 仍 OPEN，等验收确认后处理。
+
+已知限制（不掩饰）：
+
+- 跨条款冲突仍有漏报：① 正文质保期与具名附件质保期不一致（`e2e-03` 12 个月 vs 附件 6 个月）未识别为口径冲突，现只报「附件无清单」；② 数量调整后合同总价不变（8 台 → 10 台、200 万元不变）未复核单价口径。两者都需要标的同一性判断，当前引擎不做推断。
+- 数字与期限依赖显式写法：以「天」书写试用期、只给上限不给约定值、跨句书写的金额，一律转人工复核而不是换算或猜测。
+- AI 能力受知识库限制：模型引用的条文若不在 97 条库内，只能作为「未能核验的线索」显示，不会坐实为法律依据；`legal_suspect` 定性必须有已核验条文，否则降为商业风险。
+- 历史记录上限 50 条、不含完整合同原文；SHA-256 摘要只证明导出内容未被改动，不具备存证效力。
+- 无组件渲染测试（Vitest 跑在 node 环境，未引入 jsdom），页面行为以浏览器手工验收为准。
+- 构建产物为单 chunk 约 527 kB（gzip 157 kB），MVP 阶段不做代码分割。
+
+回滚方式：
+
+- 代码：`git checkout 892b599`（V0.4 冻结点）即回到已线上验证的版本；集成分支本身不影响 `main`。
+- 数据：AI 聚合字段是记录的可选新增字段，旧记录可读、新记录在关闭 AI 时与旧形状一致；`contractguard.audit.v1` 存储键未变，回滚不需要清库。
+- 部署：静态版重新发布 V0.4 的 `dist`；AI 版出问题直接停掉代理进程并清空 `VITE_AI_REVIEW_ENDPOINT`，前端自动退回「未接入服务」的本地三层形态。
