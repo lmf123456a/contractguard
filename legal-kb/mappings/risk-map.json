@@ -1,0 +1,503 @@
+{
+  "schemaVersion": 1,
+  "note": "法律条文与合同风险类型的映射。legalBasis 仅引用 laws/*.json 中已导入的条文（校验脚本逐条核对条号存在）。existingRuleIds 与 src/data/rules/*.json 只读交叉核对。本映射是独立参考层：不修改规则引擎，现有规则 finding 的依据仍为 internal_policy；法条引用供人工复核与后续 RAG 检索使用，不得直接作为自动断言的法律结论。covered=true 表示已有规则对该风险做确定性检查（coverageNote 说明检查边界）；covered=false 为当前规则库缺口。",
+  "riskTypes": [
+    {
+      "id": "payment_days",
+      "name": "付款期限过长",
+      "scenario": "procurement",
+      "covered": true,
+      "existingRuleIds": ["R-PAY-001"],
+      "coverageNote": "规则仅检查付款期限是否超过内部阈值（60天，自验收合格起算）。不检查期限起算点是否被改为交付/收到第三方款项、不检查非现金支付变相延长。",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [510, 511, 626, 628], "note": "价款支付时间约定不明时的补充规则与买受人按约定时间付款义务。" },
+        { "lawId": "sme-payment-regulation", "articles": [9, 17], "note": "机关、事业单位30日（约定最长60日）、大型企业60日的法定付款期限；迟延支付应付逾期利息。适用前提与内部阈值不同，属外部法定基线。" }
+      ]
+    },
+    {
+      "id": "acceptance",
+      "name": "缺少验收条款",
+      "scenario": "procurement",
+      "covered": true,
+      "existingRuleIds": ["R-ACC-002"],
+      "coverageNote": "规则仅检查验收条款是否存在（required_clause），未识别到时提示人工复核；不评估验收标准与程序的合理性。",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [620, 621, 622, 623], "note": "买受人检验义务、检验期限内通知义务、检验期限过短的处理、检验期限与质量保证期的关系。" },
+        { "lawId": "sales-contract-interpretation", "articles": [12, 14, 16], "note": "检验期限/合理期限的认定、签收单据的证明效力等具体裁判规则。" }
+      ]
+    },
+    {
+      "id": "delivery",
+      "name": "缺少交付条款",
+      "scenario": "procurement",
+      "covered": true,
+      "existingRuleIds": ["R-DEL-003"],
+      "coverageNote": "规则仅检查交付条款是否存在；不检查交付时间、地点、方式约定是否明确。",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [598, 599, 601, 602, 603], "note": "出卖人交付标的物与单证并转移所有权的义务、交付时间/地点约定不明时的补充规则。" }
+      ]
+    },
+    {
+      "id": "breach",
+      "name": "缺少违约责任条款",
+      "scenario": "procurement",
+      "covered": true,
+      "existingRuleIds": ["R-BRE-004"],
+      "coverageNote": "规则仅检查违约责任条款是否存在；不检查违约金数额合理性、赔偿范围与免责安排。",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [577, 584, 585], "note": "违约责任的一般规定、损害赔偿的可预见性规则、违约金约定与司法调整。" },
+        { "lawId": "contract-general-interpretation", "articles": [64, 65, 66], "note": "违约金过高/过低的认定与调整、举证责任等裁判规则。" }
+      ]
+    },
+    {
+      "id": "warranty",
+      "name": "缺少质量保修条款",
+      "scenario": "procurement",
+      "covered": true,
+      "existingRuleIds": ["R-WAR-005"],
+      "coverageNote": "规则仅检查质量保修条款是否存在；不检查质保期长短、瑕疵责任免除安排的效力。",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [582, 615, 616, 617, 618], "note": "按约定质量要求交付、质量约定不明的补充、瑕疵履行责任、故意/重大过失不告知瑕疵时免责约定无效。" }
+      ]
+    },
+    {
+      "id": "contract_formation",
+      "name": "合同成立与签署形式风险",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查合同是否具备成立要件（签名/盖章/按指印）、是否以送货单等凭证主张合同关系。",
+      "suggestedSeverity": "medium",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [469, 490], "note": "合同形式（书面/口头/其他）与合同书形式的成立时间。" },
+        { "lawId": "sales-contract-interpretation", "articles": [1], "note": "无书面合同时以送货单、收货单、结算单、发票等主张买卖合同关系的认定。" }
+      ]
+    },
+    {
+      "id": "inspection_period",
+      "name": "检验期限约定不当与视为合格风险",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "R-ACC-002 只查验收条款有无；不检查检验期限是否过短、是否约定逾期视为合格、签收即视为质量合格等对买方不利安排。",
+      "suggestedSeverity": "high",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [620, 621, 622, 623], "note": "怠于通知视为数量/质量符合约定；检验期限过短仅视为外观瑕疵异议期限；检验期限短于质量保证期的以质量保证期为准。" },
+        { "lawId": "sales-contract-interpretation", "articles": [12, 14, 16], "note": "合理期限的认定因素、签收单据仅证明数量/外观瑕疵的效力。" }
+      ]
+    },
+    {
+      "id": "price_terms",
+      "name": "价款约定不明",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查价款数额、计价方式、支付币种是否明确。",
+      "suggestedSeverity": "medium",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [510, 511, 626], "note": "价款约定不明时协议补充→合同条款/交易习惯→订立时履行地市场价格；买受人按约定数额和方式付款。" }
+      ]
+    },
+    {
+      "id": "risk_transfer",
+      "name": "标的物毁损灭失风险负担约定不当",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查风险转移时点（交付主义）与运输途中风险、在途标的物买卖的特殊安排。",
+      "suggestedSeverity": "medium",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [604, 605, 606, 607, 608], "note": "交付前后风险分担、因买受人原因致使未按期交付的风险提前转移、在途标的物与需要运输标的物的风险规则。" },
+        { "lawId": "sales-contract-interpretation", "articles": [8, 9, 10, 11], "note": "风险负担的具体裁判规则（交付单证、在途买卖、种类物特定化等）。" }
+      ]
+    },
+    {
+      "id": "title_retention",
+      "name": "所有权保留条款风险",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查所有权保留约定及其登记对抗、取回权限制（已付75%以上价款不得取回）。",
+      "suggestedSeverity": "medium",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [641, 642, 643], "note": "所有权保留约定未经登记不得对抗善意第三人；出卖人取回权及其限制；回赎与再出卖。" },
+        { "lawId": "sales-contract-interpretation", "articles": [25], "note": "所有权保留买卖中取回权的具体适用。" }
+      ]
+    },
+    {
+      "id": "deposit",
+      "name": "定金超限与定金/违约金并用",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查定金是否超过主合同标的额20%、定金与违约金是否被约定同时适用。",
+      "suggestedSeverity": "medium",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [586, 587, 588], "note": "定金不得超过主合同标的额20%（超过部分不产生定金效力）；定金罚则；定金与违约金择一适用。" },
+        { "lawId": "contract-general-interpretation", "articles": [67, 68], "note": "定金性质认定（立约定金/成约定金/违约定金等）与定金罚则适用的裁判规则。" }
+      ]
+    },
+    {
+      "id": "standard_clauses",
+      "name": "格式条款效力风险",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则识别格式条款及提供方未尽提示说明义务、不合理免责/加重对方责任/排除对方主要权利的无效情形。",
+      "suggestedSeverity": "high",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [496, 497, 498], "note": "格式条款定义与提示说明义务；格式条款无效情形；不利解释规则。" },
+        { "lawId": "contract-general-interpretation", "articles": [9, 10], "note": "格式条款提示说明义务的认定与未尽义务的法律后果。" }
+      ]
+    },
+    {
+      "id": "exemption_clause",
+      "name": "免责条款无效风险",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查造成人身损害、故意/重大过失造成财产损失的免责条款（法定无效）。",
+      "suggestedSeverity": "high",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [506, 618], "note": "两类免责条款无效；出卖人故意/重大过失不告知瑕疵时减轻/免除瑕疵责任的约定无效。" }
+      ]
+    },
+    {
+      "id": "force_majeure",
+      "name": "不可抗力条款风险",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查不可抗力范围约定是否不当扩大/缩小、通知与证明义务、迟延履行后发生不可抗力不免责。",
+      "suggestedSeverity": "medium",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [590, 563], "note": "不可抗力部分/全部免责、及时通知与证明义务、迟延履行后不免责；不可抗力致不能实现合同目的时的法定解除。" }
+      ]
+    },
+    {
+      "id": "termination",
+      "name": "合同解除条款风险",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查约定解除条件是否过宽、解除权行使期限、解除后果（恢复原状/赔偿）安排。",
+      "suggestedSeverity": "medium",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [562, 563, 565], "note": "协商解除与约定解除、法定解除情形、解除权行使程序与期限。" },
+        { "lawId": "contract-general-interpretation", "articles": [52, 53, 54], "note": "解除权行使、违约方申请终止合同等裁判规则。" }
+      ]
+    },
+    {
+      "id": "late_payment_interest",
+      "name": "逾期付款利息/违约金标准不当",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查逾期付款违约金/利息计算标准是否过高或过低、是否缺失。",
+      "suggestedSeverity": "medium",
+      "legalBasis": [
+        { "lawId": "sales-contract-interpretation", "articles": [18], "note": "逾期付款违约金/利息损失的计算标准（LPR 加计等裁判口径）。" },
+        { "lawId": "sme-payment-regulation", "articles": [17], "note": "约定利率不得低于合同订立时1年期LPR；未约定的按每日万分之五支付逾期利息（适用于条例主体）。" },
+        { "lawId": "civil-code", "articles": [585], "note": "违约金司法调整的一般规则。" }
+      ]
+    },
+    {
+      "id": "back_to_back",
+      "name": "背靠背付款条款",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则识别以收到第三方付款作为付款条件/按第三方付款进度比例付款的条款。",
+      "suggestedSeverity": "high",
+      "legalBasis": [
+        { "lawId": "sme-payment-regulation", "articles": [9], "note": "大型企业不得约定以收到第三方付款作为向中小企业支付款项的条件或按第三方付款进度比例支付（2025年修订明确）。" }
+      ]
+    },
+    {
+      "id": "non_cash_payment",
+      "name": "强制非现金支付变相延长账期",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查商业汇票、应收账款电子凭证等非现金支付方式是否被强制接受或变相延长付款期限。",
+      "suggestedSeverity": "medium",
+      "legalBasis": [
+        { "lawId": "sme-payment-regulation", "articles": [11], "note": "非现金支付应在合同中明确合理约定，不得强制接受或变相延长付款期限（2025年修订将应收账款电子凭证纳入）。" }
+      ]
+    },
+    {
+      "id": "deposit_types",
+      "name": "工程建设违规收取保证金",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查工程建设中是否收取法定四类（投标/履约/工程质量/农民工工资）之外的保证金。",
+      "suggestedSeverity": "medium",
+      "legalBasis": [
+        { "lawId": "sme-payment-regulation", "articles": [13], "note": "除依法设立的四类保证金外，工程建设中不得以任何形式收取其他保证金。" }
+      ]
+    },
+    {
+      "id": "dispute_resolution",
+      "name": "争议解决条款独立性",
+      "scenario": "procurement",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查争议解决条款（仲裁/管辖）是否明确；合同无效/被撤销时争议解决条款仍独立有效。",
+      "suggestedSeverity": "low",
+      "legalBasis": [
+        { "lawId": "civil-code", "articles": [507], "note": "合同不生效、无效、被撤销或终止不影响争议解决条款效力。" }
+      ]
+    },
+    {
+      "id": "job_duties_location",
+      "name": "缺少岗位与工作内容条款",
+      "scenario": "employment",
+      "covered": true,
+      "existingRuleIds": ["R-EMP-001"],
+      "coverageNote": "规则仅检查岗位/工作内容/工作地点条款是否存在；不检查「岗位另行安排」等单方调整措辞。",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [8, 17, 35], "note": "用人单位如实告知义务；劳动合同必备条款含工作内容和工作地点；变更须协商一致并采用书面形式。" }
+      ]
+    },
+    {
+      "id": "contract_term",
+      "name": "缺少合同期限条款",
+      "scenario": "employment",
+      "covered": true,
+      "existingRuleIds": ["R-EMP-002"],
+      "coverageNote": "规则仅检查期限条款是否存在；不检查应当订立无固定期限劳动合同的情形（连续工作满十年、连续订立二次固定期限合同等）。",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [12, 13, 14, 15], "note": "三种期限类型；无固定期限劳动合同的强制订立情形；以完成一定工作任务为期限的合同。" }
+      ]
+    },
+    {
+      "id": "wage_remuneration",
+      "name": "缺少劳动报酬条款",
+      "scenario": "employment",
+      "covered": true,
+      "existingRuleIds": ["R-EMP-003"],
+      "coverageNote": "规则仅检查劳动报酬条款是否存在（口头或「按公司制度执行」不视为已约定）；不检查工资数额是否低于最低工资、支付日是否明确。",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [17, 18, 30], "note": "劳动报酬为必备条款；约定不明时集体合同/同工同酬；及时足额支付义务。" },
+        { "lawId": "labor-law", "articles": [46, 47, 48, 49, 50, 51], "note": "按劳分配与同工同酬、最低工资保障、工资按月货币支付不得克扣拖欠、法定休假日/婚丧假/社会活动期间工资照付。" }
+      ]
+    },
+    {
+      "id": "working_hours_leave",
+      "name": "缺少工时与休息休假条款",
+      "scenario": "employment",
+      "covered": true,
+      "existingRuleIds": ["R-EMP-004"],
+      "coverageNote": "规则仅检查工时/休息休假条款是否存在；不检查工时制度是否合法（综合计算/不定时需审批）、加班费标准是否达标。",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [17, 31], "note": "工作时间和休息休假为必备条款；不得强迫或变相强迫加班，安排加班应依法支付加班费。" },
+        { "lawId": "labor-law", "articles": [36, 38, 39, 41, 43, 44, 45], "note": "标准工时、每周至少休息一日、其他工时办法需审批、延长工时限制与 150%/200%/300% 加班工资、带薪年休假。" }
+      ]
+    },
+    {
+      "id": "social_insurance",
+      "name": "缺少社会保险条款",
+      "scenario": "employment",
+      "covered": true,
+      "existingRuleIds": ["R-EMP-005"],
+      "coverageNote": "规则仅检查社会保险条款是否存在；不检查「自愿放弃社保」等违法约定的效力与补缴/解除后果。",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [17, 38, 46], "note": "社会保险为必备条款；未依法缴纳社保时劳动者可解除并获经济补偿。" },
+        { "lawId": "social-insurance-law", "articles": [4, 10, 23, 33, 44, 53, 58, 60], "note": "依法缴费义务；养老/医疗/工伤/失业/生育各险种参保；用工30日内办理社保登记；按时足额缴纳不得缓缴减免。" },
+        { "lawId": "labor-law", "articles": [72], "note": "用人单位和劳动者必须依法参加社会保险。" }
+      ]
+    },
+    {
+      "id": "probation_months",
+      "name": "试用期超过法定上限",
+      "scenario": "employment",
+      "covered": true,
+      "existingRuleIds": ["R-EMP-006"],
+      "coverageNote": "规则检查按月约定的试用期是否超过阈值（6个月，内部基线）；天与月不换算，含糊写法转人工。不检查试用期与合同期限的匹配档位（1个月/2个月/6个月）、同一单位只能约定一次试用期。",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [19], "note": "按合同期限分档：3个月以上不满1年→≤1个月；1年以上不满3年→≤2个月；3年以上/无固定期限→≤6个月；同一用人单位与同一劳动者只能约定一次试用期。" },
+        { "lawId": "labor-law", "articles": [21], "note": "试用期最长不得超过六个月。" }
+      ]
+    },
+    {
+      "id": "employee_penalty",
+      "name": "对劳动者约定违约金",
+      "scenario": "employment",
+      "covered": true,
+      "existingRuleIds": ["R-EMP-007"],
+      "coverageNote": "规则标记任何由劳动者承担的违约金数额转人工确认；不自动判断是否属于服务期/竞业限制两类合法情形、不检查数额上限。",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [22, 23, 24, 25], "note": "仅服务期与竞业限制两类可约定由劳动者承担违约金；除此以外不得约定；竞业限制人员范围/地域/期限（≤2年）限制。" }
+      ]
+    },
+    {
+      "id": "written_contract_double_wage",
+      "name": "未订立书面劳动合同的二倍工资风险",
+      "scenario": "employment",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查书面合同订立时点（用工之日起一个月内）、超期未订立的二倍工资与满一年视为无固定期限合同。",
+      "suggestedSeverity": "high",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [10, 82], "note": "建立劳动关系应订立书面劳动合同；超一个月不满一年未订立每月支付二倍工资；违法不订立无固定期限合同自应当订立之日起二倍工资。" },
+        { "lawId": "labor-contract-law-implementation", "articles": [5, 6, 7], "note": "一个月内经书面通知劳动者不订立的终止处理；超期补订与二倍工资起算；满一年视为已订立无固定期限合同。" },
+        { "lawId": "labor-dispute-interpretation-2", "articles": [6, 7, 8, 9], "note": "二倍工资的计算基数、时效与特殊情形（2025年9月1日起施行的新裁判口径）。" }
+      ]
+    },
+    {
+      "id": "probation_wage",
+      "name": "试用期工资低于法定下限",
+      "scenario": "employment",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "R-EMP-006 只查试用期月数；无规则检查试用期工资是否低于同岗位最低档/约定工资80%或当地最低工资。",
+      "suggestedSeverity": "high",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [20], "note": "试用期工资不得低于本单位相同岗位最低档工资或劳动合同约定工资的80%，并不得低于当地最低工资标准。" },
+        { "lawId": "labor-contract-law-implementation", "articles": [15], "note": "试用期工资口径的细化规定。" }
+      ]
+    },
+    {
+      "id": "service_period_penalty_cap",
+      "name": "服务期违约金超过培训费用",
+      "scenario": "employment",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "R-EMP-007 仅标记转人工；无规则检查服务期违约金是否超过培训费用、是否按已履行服务期递减。",
+      "suggestedSeverity": "high",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [22], "note": "专项培训费用可约定服务期与违约金；违约金不得超过培训费用，且不得超过服务期尚未履行部分所应分摊的培训费用。" },
+        { "lawId": "labor-contract-law-implementation", "articles": [16], "note": "培训费用包括有凭证的培训费用、培训期间差旅费用及因培训产生的其他直接费用。" }
+      ]
+    },
+    {
+      "id": "non_compete",
+      "name": "竞业限制条款风险",
+      "scenario": "employment",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查竞业限制人员范围（高管/高级技术人员/其他负有保密义务人员）、期限≤2年、经济补偿是否约定及标准、解除与额外补偿。",
+      "suggestedSeverity": "high",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [23, 24], "note": "保密与竞业限制约定、竞业限制人员范围/地域/期限（≤2年）、解除或终止后按月给予经济补偿。" },
+        { "lawId": "labor-dispute-interpretation-1", "articles": [36, 37, 38, 39, 40], "note": "未约定经济补偿时按解除前12个月平均工资30%（不低于最低工资）按月支付；三个月未支付可解除；用人单位解除时额外支付三个月补偿；违约金与继续履行。" },
+        { "lawId": "labor-dispute-interpretation-2", "articles": [13, 14, 15], "note": "在职期间竞业限制、竞业限制条款效力与范围的新裁判口径（2025年9月1日起施行）。" }
+      ]
+    },
+    {
+      "id": "severance",
+      "name": "经济补偿条款风险",
+      "scenario": "employment",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查经济补偿情形、N+1 口径、月工资计算基数与封顶（社平3倍/12年）。",
+      "suggestedSeverity": "medium",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [46, 47], "note": "应支付经济补偿的情形；按工作年限每满一年一个月工资，六个月以上不满一年按一年，不满六个月半个月；高收入者社平3倍封顶且≤12年。" },
+        { "lawId": "labor-contract-law-implementation", "articles": [27], "note": "月工资按应得工资计算，包括计时/计件工资及奖金、津贴、补贴等货币性收入。" }
+      ]
+    },
+    {
+      "id": "illegal_termination",
+      "name": "违法解除/终止的赔偿金风险",
+      "scenario": "employment",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查解除事由是否合法、是否约定违法解除后果（继续履行或2N赔偿金）。",
+      "suggestedSeverity": "high",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [48, 87], "note": "违法解除/终止：劳动者要求继续履行的应继续履行；不要求或不能继续履行的按经济补偿标准二倍支付赔偿金。" }
+      ]
+    },
+    {
+      "id": "overtime_rates",
+      "name": "加班费标准低于法定",
+      "scenario": "employment",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "R-EMP-004 只查工时条款有无；无规则检查加班费计算标准（工作日150%/休息日200%/法定休假日300%）与「加班费已含在工资中」等约定。",
+      "suggestedSeverity": "high",
+      "legalBasis": [
+        { "lawId": "labor-law", "articles": [44], "note": "延长工作时间≥150%、休息日不能补休≥200%、法定休假日≥300% 的工资报酬。" },
+        { "lawId": "labor-contract-law", "articles": [31], "note": "安排加班应依法支付加班费。" }
+      ]
+    },
+    {
+      "id": "annual_leave",
+      "name": "年休假安排风险",
+      "scenario": "employment",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查年休假天数与未休年休假300%工资报酬安排。具体天数依据《职工带薪年休假条例》（尚未纳入本库，见缺口清单后续补充建议）。",
+      "suggestedSeverity": "medium",
+      "legalBasis": [
+        { "lawId": "labor-law", "articles": [45], "note": "国家实行带薪年休假制度；连续工作一年以上享受带薪年休假，具体办法由国务院规定。" }
+      ]
+    },
+    {
+      "id": "work_injury",
+      "name": "工伤保险与工伤责任条款风险",
+      "scenario": "employment",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查「工伤自理」等免责约定（无效）、工伤保险参保与待遇承担。细化依据《工伤保险条例》尚未纳入本库。",
+      "suggestedSeverity": "high",
+      "legalBasis": [
+        { "lawId": "social-insurance-law", "articles": [33, 36, 38], "note": "职工参加工伤保险由用人单位缴费；工伤认定申请；工伤保险基金支付待遇项目。" },
+        { "lawId": "labor-law", "articles": [73], "note": "劳动者因工伤残依法享受社会保险待遇。" }
+      ]
+    },
+    {
+      "id": "minimum_wage",
+      "name": "工资低于最低工资标准",
+      "scenario": "employment",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查约定工资（含试用期工资）是否低于当地最低工资标准。",
+      "suggestedSeverity": "high",
+      "legalBasis": [
+        { "lawId": "labor-law", "articles": [48, 49], "note": "最低工资保障制度；最低工资标准确定因素。" },
+        { "lawId": "labor-contract-law", "articles": [20, 85], "note": "试用期工资不得低于当地最低工资；低于最低工资支付的责令限期支付并加付赔偿金。" }
+      ]
+    },
+    {
+      "id": "wage_arrears",
+      "name": "克扣/拖欠工资责任",
+      "scenario": "employment",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查工资支付日约定、拖欠工资的解除权与加付赔偿金安排。",
+      "suggestedSeverity": "high",
+      "legalBasis": [
+        { "lawId": "labor-law", "articles": [50, 91], "note": "工资按月货币支付不得克扣/无故拖欠；侵害劳动者权益的责令支付报酬/经济补偿并可责令赔偿。" },
+        { "lawId": "labor-contract-law", "articles": [30, 85], "note": "及时足额支付；未及时足额支付时劳动者可解除；逾期不支付的按应付金额50%—100%加付赔偿金。" }
+      ]
+    },
+    {
+      "id": "labor_dispatch",
+      "name": "劳务派遣合规风险",
+      "scenario": "employment",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查派遣岗位三性（临时性/辅助性/替代性）、同工同酬、派遣单位资质与用工比例。细化依据《劳务派遣暂行规定》尚未纳入本库。",
+      "suggestedSeverity": "medium",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [57, 58, 59, 60, 61, 63, 66, 67], "note": "派遣单位设立条件与行政许可；派遣单位用人单位义务；派遣协议；告知与不得克扣；跨地区派遣按用工所在地标准；同工同酬；三性岗位与用工比例；不得自设派遣单位向本单位派遣。" },
+        { "lawId": "labor-contract-law-implementation", "articles": [28, 30, 31, 32], "note": "派遣相关细化规定。" }
+      ]
+    },
+    {
+      "id": "invalid_contract",
+      "name": "劳动合同无效情形",
+      "scenario": "employment",
+      "covered": false,
+      "existingRuleIds": [],
+      "coverageNote": "无规则检查欺诈/胁迫/乘人之危、免除用人单位法定责任排除劳动者权利、违反法律行政法规强制性规定等无效情形及无效后果。",
+      "suggestedSeverity": "high",
+      "legalBasis": [
+        { "lawId": "labor-contract-law", "articles": [26, 27, 28], "note": "三类无效/部分无效情形；争议由仲裁机构/法院确认；无效后已付出劳动的参照相同/相近岗位支付报酬。" }
+      ]
+    }
+  ]
+}
