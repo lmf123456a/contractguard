@@ -96,19 +96,21 @@ ebfe24b feat: V0.5 P0 合同审查核心能力修复与三层链路升级
 ## 8. 真实 API 联调结果
 
 - **未执行真实模型联调**：本环境没有可用的模型服务密钥，按指示不使用虚假密钥冒充真实调用。
+- 负责人 2026-11-28 决定：**本地暂不填写密钥，改由部署环境（网站侧）自助配置后再执行第 7 项**。因此本报告的 §10 第 7 行在部署前保持「未完成」，不以 §8 的桩链路顶替；仓库内不放任何 `.env`（样例见 `.env.example`，已被 `.gitignore` 忽略）。
 - 已完成的等价验证（受控环境，非真实模型证据）：真实 Node 代理进程 + 桩上游（`test-output/stub-upstream.mjs`，OpenAI 兼容 `/chat/completions`）+ 浏览器真实点击链路。结果：
   - 正常返回：浏览器显示「AI 增强 2 条（已完成 · AI 增强审查服务（第三方模型） · stub-local）」，能力声明「新增 2 条、并入本地结论 1 条、丢弃 0 条无法核验的结论」，保存的历史记录含 19 条结论（17 本地 + 2 AI）、`coverage.ai=2`、AI 溯源与时间轴事件。
   - 上游超时（`CG_LLM_TIMEOUT_MS=5000`）→ 代理 `HTTP 502 {"code":"timeout"}`；上游返回非 JSON → `502 invalid_json`；上游 401 → `502 auth`；缺令牌 / 错令牌 → `401`；未授权跨源预检 → `404`；超限上行 → `413 text_too_long`。
   - 代理未启动时浏览器显示「AI 审查服务不可用」+「AI 增强部分未完成，不能据此认为合同不存在其他风险」，本地三层结论逐条保留。
-- 真实联调开关已备好：导出三个环境变量后执行 `npm run test:ai-live`（`tests/app/ai-live.test.ts` 会自起代理进程并跑完整链路，无密钥时自动跳过，`npm run test` 因此始终无网络、可重复）。
+- 真实联调入口已备好：`npm run test:ai-live:run`（`scripts/ai-live-run.mjs`）。它读 `.env` 或当前 shell 的 `CG_LLM_*`，自起代理进程跑完整链路；**变量缺失、或用例被 vitest 跳过时都返回失败退出码**，因此不会把「一次都没调用」报成「通过」。
+  - 为什么不能直接用 `npm run test:ai-live`：vitest 不把 `.env` 注入 `process.env`，而 `tests/app/ai-live.test.ts` 的执行开关读的是 `process.env`——只把密钥写进 `.env` 时该用例整体 skip 且退出码为 0。
 
 ## 9. 自动化测试结果
 
 ```
 npm run test   →  Test Files 30 passed | 1 skipped（ai-live 需密钥）   Tests 474 passed | 1 skipped
 npx tsc -b     →  无输出（通过）
-npm run lint   →  Found 0 warnings and 0 errors（97 文件）
-npm run build  →  ✓ built，dist/assets/index-DRGVM90C.js 527.44 kB / gzip 156.96 kB
+npm run lint   →  Found 0 warnings and 0 errors（98 文件）
+npm run build  →  ✓ built，dist/assets/index-DRGVM90C.js 527.75 kB / gzip 157.05 kB
 npm run verify:legal → laws=10 articles=97 risks=19 全部通过
 ```
 
@@ -128,7 +130,7 @@ npm run verify:legal → laws=10 articles=97 risks=19 全部通过
 | 4 | 明显违法劳动合同（`e2e-04`） | 命中 8（高 7 / 中 1）+ 需复核 7：试用期 9 个月超上限、试用期工资 60% 低于 80%、以补贴代替社保、入职押金、解除不付经济补偿、竞业 3 年超上限、岗位单方调整、特殊工时未审批 | 引擎实算输出 |
 | 5 | 正常劳动合同（`e2e-05`） | **命中 0** + 通过 12，仅 6 条数据缺失类需复核 → 无过报 | 引擎实算输出 |
 | 6 | AI 关闭 | 不调用任何 provider（`tests/app/integration.test.ts:251` 断言 `provider.calls === 0`）；页面显示「AI 增强未启用 · 正文未离开本机」；保存的记录不含 `ai` 字段，与 V0.4 形状一致 | 单测 + 浏览器 |
-| 7 | AI 真实调用 | **未完成**（无密钥），等价链路见 §8 | — |
+| 7 | AI 真实调用 | **未执行**：负责人决定密钥留到网站部署侧自填，本地不配置。入口 `npm run test:ai-live:run` 已就绪并自检（缺变量 exit 2、被跳过判失败），填入真实值后即产出数字 | 待部署侧执行 |
 | 8 | AI 超时与失败 | 超时 502/`timeout`、上游异常 502/`auth`、非法 JSON 502/`invalid_json`；浏览器侧本地结论逐条保留 + 能力受限声明 | curl + 浏览器 |
 | 9 | 法条引用异常 | 模型引用 `lct:九百九十九`、`mfd:九千` → 代理移除并强制转人工；结论卡只出现经 B 库核验的「中华人民共和国劳动合同法第二十四条」 | 桩上游实测 |
 | 10 | 原文定位异常 | 模型伪造 quote 与越界偏移 → 代理逐字校验丢弃并计数；引用在正文重复出现时接缝层拒绝，不做「保留文字去掉引用」的降级 | 桩上游 + `tests/app/integration.test.ts:341` |
@@ -154,13 +156,13 @@ npm run verify:legal → laws=10 articles=97 risks=19 全部通过
   | `CG_AI_RATE_LIMIT_MAX` / `CG_AI_RATE_LIMIT_WINDOW_MS` | 否（默认 10 / 60000） | 主动限流：同一来源窗口内最多 N 次，超限返回 429 + `Retry-After` |
   | `VITE_AI_REVIEW_ENDPOINT` | 仅前端跨源部署时 | 代理端点地址；**留空即表示未接入，界面只显示「未接入服务」，不假装可用** |
 
-  操作步骤：① 提供一个 OpenAI 兼容的模型服务地址与密钥；② 服务端配置上表 3 个必需变量 + `CG_AI_ACCESS_TOKEN`，执行 `npm run ai:server`；③ 前端按部署形态决定 `VITE_AI_REVIEW_ENDPOINT`（同源部署可留空走 vite 代理/站点函数）；④ 执行 `CG_LLM_BASE_URL=… CG_LLM_API_KEY=… CG_LLM_MODEL=… npm run test:ai-live` 取得真实联调证据；⑤ 确认后再推送分支、合并 PR #33 并发布。
+  操作步骤：① 提供一个 OpenAI 兼容的模型服务地址与密钥；② 服务端配置上表 3 个必需变量 + `CG_AI_ACCESS_TOKEN`，执行 `npm run ai:server`；③ 前端按部署形态决定 `VITE_AI_REVIEW_ENDPOINT`（同源部署可留空走 vite 代理/站点函数）；④ 在同一环境执行 `npm run test:ai-live:run` 取得真实联调证据；⑤ 确认后再推送分支、合并 PR #33 并发布。
 
 ## 12. 尚未完成、已知限制与回滚
 
 未完成：
 
-1. 真实模型联调（§8）与 AI 服务的公网部署（§11）——需要负责人提供密钥与部署授权。
+1. 真实模型联调（§8）与 AI 服务的公网部署（§11）——负责人已决定密钥不在本机配置，留待网站部署环境自填；填好后执行 `npm run test:ai-live:run` 即补齐第 7 项证据。
 2. PR #32 的 740 条知识库合并（按指示暂缓，保留为独立成果）。
 3. PR #33 的 GitHub 合并：分支内容已并入本地集成分支，GitHub 上的 PR 仍 OPEN，等验收确认后处理。
 
