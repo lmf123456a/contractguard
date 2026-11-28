@@ -1,0 +1,112 @@
+{
+  "mfd": {
+    "id": "mfd",
+    "name": "中华人民共和国民法典",
+    "issuer": "全国人民代表大会",
+    "gbrq": "2020-05-28",
+    "sxrq": "2021-01-01",
+    "status": "现行有效",
+    "doc": "主席令第四十五号",
+    "flk": "https://flk.npc.gov.cn/detail?id=ff808081729d1efe01729d50b5c500bf&title=中华人民共和国民法典",
+    "src": "https://tjca.miit.gov.cn/zwgk/zcwj/flfg/art/2020/art_20cf1a2e1b854924b5caa744c8045d1f.html"
+  },
+  "lct": {
+    "id": "lct",
+    "name": "中华人民共和国劳动合同法",
+    "issuer": "全国人民代表大会常务委员会",
+    "gbrq": "2012-12-28",
+    "sxrq": "2013-07-01",
+    "status": "现行有效",
+    "doc": "主席令第七十三号(2012修正)",
+    "flk": "https://flk.npc.gov.cn/detail?id=2c909fdd678bf17901678bf74d7106b3&title=中华人民共和国劳动合同法",
+    "src": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html"
+  },
+  "ll": {
+    "id": "ll",
+    "name": "中华人民共和国劳动法",
+    "issuer": "全国人民代表大会常务委员会",
+    "gbrq": "2018-12-29",
+    "sxrq": "2018-12-29",
+    "status": "现行有效(2018修正)",
+    "doc": "修改决定",
+    "flk": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f20f16ee11737&title=中华人民共和国劳动法",
+    "src": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394625.html"
+  },
+  "lctl": {
+    "id": "lctl",
+    "name": "中华人民共和国劳动合同法实施条例",
+    "issuer": "国务院",
+    "gbrq": "2008-09-18",
+    "sxrq": "2008-09-18",
+    "status": "现行有效",
+    "doc": "国务院令第535号",
+    "flk": "https://flk.npc.gov.cn/detail?id=ff8080816f3cbb3c016f40927caf049c&title=中华人民共和国劳动合同法实施条例",
+    "src": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fg/202011/t20201103_394939.html"
+  },
+  "sil": {
+    "id": "sil",
+    "name": "中华人民共和国社会保险法",
+    "issuer": "全国人民代表大会常务委员会",
+    "gbrq": "2018-12-29",
+    "sxrq": "2018-12-29",
+    "status": "现行有效(2018修正)",
+    "doc": "修改决定",
+    "flk": "https://flk.npc.gov.cn/detail?id=ff8080816f135f46016f210989b9179a&title=中华人民共和国社会保险法",
+    "src": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394629.html"
+  },
+  "wir": {
+    "id": "wir",
+    "name": "工伤保险条例",
+    "issuer": "国务院",
+    "gbrq": "2010-12-20",
+    "sxrq": "2011-01-01",
+    "status": "现行有效(2010修订)",
+    "doc": "国务院令第586号",
+    "flk": "https://flk.npc.gov.cn/detail?id=ff8080816f3cbb3c016f40d5bc0f0659&title=工伤保险条例",
+    "src": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fg/202011/t20201103_394950.html"
+  },
+  "lmarb": {
+    "id": "lmarb",
+    "name": "中华人民共和国劳动争议调解仲裁法",
+    "issuer": "全国人民代表大会常务委员会",
+    "gbrq": "2007-12-29",
+    "sxrq": "2008-05-01",
+    "status": "现行有效",
+    "doc": "主席令第八十号",
+    "flk": "https://flk.npc.gov.cn/detail?id=2c909fdd678bf17901678bf64f28039d&title=中华人民共和国劳动争议调解仲裁法",
+    "src": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394628.html"
+  },
+  "arb": {
+    "id": "arb",
+    "name": "中华人民共和国仲裁法",
+    "issuer": "全国人民代表大会常务委员会",
+    "gbrq": "2025-09-12",
+    "sxrq": "2026-03-01",
+    "status": "现行有效(2025修订)",
+    "doc": "主席令",
+    "flk": "https://flk.npc.gov.cn/detail?id=58d7569a322b4eca9b22feaa4f5d7d4f&title=中华人民共和国仲裁法",
+    "src": "https://sfj.gz.gov.cn/ztlm/fzxc/xfks/content/mpost_10879059.html"
+  },
+  "smep": {
+    "id": "smep",
+    "name": "保障中小企业款项支付条例",
+    "issuer": "国务院",
+    "gbrq": "2025-03-17",
+    "sxrq": "2025-06-01",
+    "status": "现行有效(2025修订)",
+    "doc": "国务院令第802号",
+    "flk": "https://flk.npc.gov.cn/detail?id=ff808181927f1276019610f4dde60a27&title=保障中小企业款项支付条例",
+    "src": "https://www.gov.cn/gongbao/2025/issue_11966/202504/content_7017465.html"
+  },
+  "jd2": {
+    "id": "jd2",
+    "name": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+    "issuer": "最高人民法院",
+    "gbrq": "2025-07-31",
+    "sxrq": "2025-09-01",
+    "status": "现行有效",
+    "doc": "法释〔2025〕12号",
+    "flk": null,
+    "src": "https://www.court.gov.cn/fabu/xiangqing/472691.html"
+  }
+}

@@ -1,0 +1,198 @@
+{
+  "payment": {
+    "scenario": "manufacturing_procurement",
+    "label": "付款期限与拖欠",
+    "articleIds": [
+      "mfd:五百七十九",
+      "mfd:六百二十六",
+      "mfd:六百二十八",
+      "smep:七",
+      "smep:九",
+      "smep:十",
+      "smep:十一",
+      "smep:十七"
+    ]
+  },
+  "delivery": {
+    "scenario": "manufacturing_procurement",
+    "label": "交付义务与风险转移",
+    "articleIds": [
+      "mfd:六百一十",
+      "mfd:五百一十二"
+    ]
+  },
+  "acceptance": {
+    "scenario": "manufacturing_procurement",
+    "label": "验收与质量异议",
+    "articleIds": [
+      "mfd:六百二十",
+      "mfd:六百二十一",
+      "smep:十"
+    ]
+  },
+  "warranty": {
+    "scenario": "manufacturing_procurement",
+    "label": "质量标准与瑕疵责任",
+    "articleIds": [
+      "mfd:五百一十一",
+      "mfd:六百一十五",
+      "mfd:六百一十六",
+      "mfd:六百一十七"
+    ]
+  },
+  "breach": {
+    "scenario": "manufacturing_procurement",
+    "label": "违约责任与违约金",
+    "articleIds": [
+      "mfd:五百七十七",
+      "mfd:五百八十二",
+      "mfd:五百八十三",
+      "mfd:五百八十四",
+      "mfd:五百八十五",
+      "mfd:五百九十"
+    ]
+  },
+  "unfair_exemption": {
+    "scenario": "manufacturing_procurement",
+    "label": "免责条款与格式条款",
+    "articleIds": [
+      "mfd:四百九十六",
+      "mfd:四百九十七",
+      "mfd:四百九十八",
+      "mfd:五百零六"
+    ]
+  },
+  "unilateral_change": {
+    "scenario": "manufacturing_procurement",
+    "label": "合同变更与解除",
+    "articleIds": [
+      "mfd:五百四十三",
+      "mfd:五百六十二",
+      "mfd:五百六十三"
+    ]
+  },
+  "dispute_resolution": {
+    "scenario": "manufacturing_procurement",
+    "label": "争议解决与时效",
+    "articleIds": [
+      "mfd:一百八十八",
+      "arb:三",
+      "arb:二十七",
+      "arb:二十八"
+    ]
+  },
+  "probation": {
+    "scenario": "employment",
+    "label": "试用期",
+    "articleIds": [
+      "lct:十九",
+      "lct:二十",
+      "lct:二十一",
+      "lct:八十三",
+      "lctl:十五"
+    ]
+  },
+  "wages": {
+    "scenario": "employment",
+    "label": "工资报酬",
+    "articleIds": [
+      "lct:三十",
+      "lct:八十五",
+      "ll:五十",
+      "lct:十一"
+    ]
+  },
+  "overtime": {
+    "scenario": "employment",
+    "label": "加班与加班费",
+    "articleIds": [
+      "lct:三十一",
+      "ll:四十一",
+      "ll:四十二",
+      "ll:四十三",
+      "ll:四十四"
+    ]
+  },
+  "social_insurance": {
+    "scenario": "employment",
+    "label": "社会保险",
+    "articleIds": [
+      "lct:三十八",
+      "sil:五十八",
+      "sil:六十",
+      "sil:六十三",
+      "sil:八十六",
+      "jd2:十九"
+    ]
+  },
+  "deposit": {
+    "scenario": "employment",
+    "label": "押金与财物收取",
+    "articleIds": [
+      "lct:九",
+      "lct:八十四"
+    ]
+  },
+  "document_retention": {
+    "scenario": "employment",
+    "label": "证件扣押",
+    "articleIds": [
+      "lct:九",
+      "lct:八十四"
+    ]
+  },
+  "resignation": {
+    "scenario": "employment",
+    "label": "劳动者解除",
+    "articleIds": [
+      "lct:三十七",
+      "lct:三十八"
+    ]
+  },
+  "unlawful_termination": {
+    "scenario": "employment",
+    "label": "违法解除与终止",
+    "articleIds": [
+      "lct:三十九",
+      "lct:四十",
+      "lct:四十二",
+      "lct:四十八",
+      "lct:八十七",
+      "lctl:十九",
+      "jd2:十六"
+    ]
+  },
+  "severance": {
+    "scenario": "employment",
+    "label": "经济补偿",
+    "articleIds": [
+      "lct:四十六",
+      "lct:四十七",
+      "lctl:二十七"
+    ]
+  },
+  "non_compete": {
+    "scenario": "employment",
+    "label": "竞业限制与服务期",
+    "articleIds": [
+      "lct:二十二",
+      "lct:二十三",
+      "lct:二十四",
+      "lct:二十五",
+      "jd2:十三",
+      "jd2:十四",
+      "jd2:十五",
+      "jd2:十二"
+    ]
+  },
+  "work_injury": {
+    "scenario": "employment",
+    "label": "工伤",
+    "articleIds": [
+      "lct:四十二",
+      "wir:二",
+      "wir:三十三",
+      "wir:六十二"
+    ]
+  }
+}
