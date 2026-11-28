@@ -93,16 +93,16 @@ saveReviewRecord(result, rulePack, events);
 
 ## 部署
 
-最近一次发布（Qoder Sites，2026-11-26，构建自 main `c14c33d`）：<https://contractguard-demo-qwdvjr3wsd9.qoder.zone>
+最近一次发布（Qoder Sites，2026-11-28，构建自 main `c127737`，即 V0.4 冻结版本）：<https://contractguard-demo-qwdvjr3wsd9.qoder.zone>
 
-- 发布记录：actionId `da3662c1-87da-446c-b3c9-3b54b91d8ddb`，发布操作 `01a21600-2680-78e7-ba28-e8fdc7d7c736`，状态 `published: true`、`operation.state: succeeded`、`committed: true`、`readiness: publication_completed`；产物 `dist/assets/index-BYu9Sira.js`（308,169 B，SHA-256 `24aaae76ef533b02ad0d3f5a94f51ad37f3cd918f198e371285fe4431c865c57`）、`dist/assets/index-DnTt4mZ2.css`（24,808 B）。
-- 上一版发布（2026-11-24，actionId `904b6257-3e26-44c3-ad07-24c9728bdbb8`，产物 `index-ByV4SieP.js` + `index-BEMvgg2e.css`，构建自 `72e4fd2`，`index.html` SHA-256 `446e961e…4e061a`）已被本次发布替换；线上请求旧产物 `assets/index-ByV4SieP.js` 返回 **404**。此前「`f15fc19` 只增加测试与文档、构建产物完全相同、无需重新发布」的说法已被实测推翻（产物名与大小均变化），本次即按新产物重发。
-- 本次发布包含的内容：相对 `72e4fd2` 增加 PR #10（劳动样例 E/F、`samplesForContractType`、样例落点收敛）、PR #11（GitHub Actions CI）、PR #12（A-QA-07 复核记录与文档更正）。**不包含**缺陷 P1-A/P1-B（`src/pages/WorkbenchPage.tsx` 输入区样例列表未按通道过滤，归 B）：线上「劳动合同」模式下输入区仍没有样例、且显示已过期的提示语，样例只能从左侧栏点击，而侧栏是 `hidden md:block`，窄屏不可达。演示时需如实说明。
-- 产物哈希**跨平台不可比**：同一提交下 Windows 与 ubuntu-latest 的 JS 产物名与大小不同（差约 180 B），CSS 相同；已排除样例行尾（6 份样例 blob 全为 CRLF、仓库无 `.gitattributes`）与 Tailwind 扫描 Markdown 两种猜测，成因未查明。因此本仓库**不以产物哈希作为跨环境一致性判定**，README 记录的产物名只用于标识「哪一次发布」。
-- 访问模式：2026-11-24 起为 **`public`**（`get_site_access` → `mode: public`、`auth_integration_status: not_required`），任何人无需 Qoder 登录即可打开，满足比赛验收 T01「公网可访问」；本次重发后复核仍为 `public`、站点 `lifecycle: active`。
-- 匿名验证（可复现，2026-11-26）：`curl https://contractguard-demo-qwdvjr3wsd9.qoder.zone/` → **200**，57,527 B 且引用 `index-BYu9Sira.js` + `index-DnTt4mZ2.css`；`curl .../assets/index-BYu9Sira.js` → **200**，308,169 B，**SHA-256 与本地 `dist` 完全一致**；`curl .../assets/index-DnTt4mZ2.css` → **200**，24,808 B。
-- **线上 `index.html` 与本地不同属预期**：本地 485 B（SHA-256 `81d86f53…5ae8471`），线上 57,527 B（SHA-256 `0f5687f0…61132c`）；差异来自托管侧在 HTML 末尾注入的站点水印脚本（`<script>` 由 1 段变 2 段，角标可点击「隐藏水印」、不写持久存储，刷新后重现）。因此一致性判定以 JS/CSS 产物哈希为准，不要拿线上 `index.html` 的哈希与本地比对；演示时页面会出现该水印角标。
-- 线上功能实测（2026-11-26）：左侧栏三个分组显示「企业采购合同 4 / 个人采购合同 0 / 个人劳动合同 2」；点击「样例 F · 试用期 9 个月与劳动者违约金」→ 自动切到劳动合同通道，规则包显示 `pack-employment-v1 · v1 · 启用 7/7 项`、审查立场「劳动者立场」；审查后结果为「命中 2 / 需复核 2 / 通过 3」，规则 ID 为 R-EMP-001~R-EMP-007，正文两处高亮为「9 个月」与「乙方提前解除劳动关系的，应向甲方支付违约金人」；页面未加载任何站外资源（fetch / xhr / websocket 请求数 **0**），确认线上仍是无后端纯前端运行。2026-11-24 首发的实测记录（含审计保存、刷新后历史仍在、导出 JSON 校验通过）见 `docs/release-v04-acceptance.md` 与 `docs/qa-post-merge-2026-11-25.md`。
-- 复现方式：`git clone` 本仓库 → `npm ci` → `npm run build` → `npm run preview`（或 `npm run dev`）；纯前端静态应用，无后端依赖。**产物哈希不保证与线上或 CI 相同**（见上一条跨平台说明），复现应以 `npm run test` / `build` / `lint` 的退出码与页面行为为准。应用不使用 URL 路由（视图由页面内状态切换），因此 `/rules` 之类的深链接返回 404 属预期，不是缺陷。
-- 已知局限：移动端关键路径**未用真机验证**（构建 CSS 含 40rem / 48rem / 80rem 响应式断点可作部分证据）；本轮证据以匿名 `curl` 输出与页面 DOM 文本、localStorage 内容记录，未附截图。
+- 发布记录：actionId `1c453208-da60-4f40-aa26-b048802923b6`，发布操作 `01a21fc9-9623-77cf-b503-f5e4736cd287`，状态 `published: true`、`operation.state: succeeded`、`committed: true`、`readiness: publication_completed`；产物 `dist/assets/index-CaZc5Xeu.js`（**316,473 B**，SHA-256 `e746a9f59f89c8b2e90c4195def1a6651717b942a76da39b9a3784faf29409eb`）、`dist/assets/index-BFcQahi7.css`（**25,070 B**，SHA-256 `af985931d9de7c2535da2249375c3b48850b060bbbf0e62436278abe6c7a740f`）。
+- **线上与本地一致性实测（2026-11-28）**：`curl` 首页 **200**（57,527 B，引用上述 JS + CSS）；`curl .../assets/index-CaZc5Xeu.js` → **200**，316,473 B，SHA-256 **与本地 `dist` 逐字节一致**；`curl .../assets/index-BFcQahi7.css` → **200**，25,070 B，SHA-256 同样一致；上一版产物 `assets/index-BNKLrr6E.js` → **404**（已被替换）。
+- 本次发布内容 = PR #1~#30 全部，相对上一版线上（`4fdb6a4`）新增 **PR #29 顶栏「查看上次审查结果」入口**与 **PR #30 DOCX 20 MB 解压上限**。DOCX 导入、样例通道过滤、审计「全通过」筛选修正均已在线上。
+- 线上功能实测（2026-11-28）：工作台有「选择 DOCX 文件」（`accept=".docx,…"`）与默认折叠的「体验虚构样例」；采购通道样例 chips 仅 A~D、切到个人劳动合同后仅 E/F，规则包显示 `pack-employment-v1 · v1 · 启用 7/7 项`；样例 F 审查得「命中 2 / 需复核 2 / 通过 3」，两处高亮真实偏移 **264 / 405** 且 `rawText.slice(start,end)` 与高亮文本一致；点「工作台」后顶栏出现「查看上次审查结果」，点击回到同一份结果（仍 2 处高亮）；审计历史页筛选与导出校验区正常；`performance` 资源条目仅 2 条（JS + CSS），**站外请求 0**，确认仍是无后端纯前端运行。
+- 历史发布：2026-11-27 晚 actionId `80db4cf4-1d6c-4640-94d2-868adbd9f502`（构建自 `4fdb6a4`，产物 `index-BNKLrr6E.js` 315,624 B + `index-C6uEaWZM.css` 24,993 B）；2026-11-26 actionId `da3662c1-87da-446c-b3c9-3b54b91d8ddb`（`c14c33d`，`index-BYu9Sira.js`）；2026-11-24 首发 actionId `904b6257-3e26-44c3-ad07-24c9728bdbb8`（`72e4fd2`，`index-ByV4SieP.js`）。均已被后续发布替换，旧产物请求返回 404。
+- 产物哈希**跨平台不可比**：同一提交下 Windows 与 ubuntu-latest 的 JS 产物名与大小不同（差约 180 B），CSS 相同；已排除样例行尾（6 份样例 blob 全为 CRLF、仓库无 `.gitattributes`）与 Tailwind 扫描 Markdown 两种猜测，成因未查明。因此「线上 == 本地」的判定只在**同一台构建机**内成立（本轮即如此），不与 CI 产物比对。
+- 访问模式：2026-11-24 起为 **`public`**（`auth_integration_status: not_required`），任何人无需 Qoder 登录即可打开，满足比赛验收 T01「公网可访问」；本次重发后复核仍为 `public`、站点 `lifecycle: active`。
+- **线上 `index.html` 与本地不同属预期**：本地 485 B（SHA-256 `b2c5bf46…4d7c2c`），线上 57,527 B；差异来自托管侧在 HTML 末尾注入的站点水印脚本（角标可点击隐藏、不写持久存储，刷新后重现）。一致性判定以 JS/CSS 产物哈希为准，不要拿线上 `index.html` 的哈希与本地比对。
+- 复现方式：`git clone` 本仓库 → `npm ci` → `npm run build` → `npm run preview`（或 `npm run dev`）；纯前端静态应用，无后端依赖。复现应以 `npm run test` / `build` / `lint` 的退出码与页面行为为准。应用不使用 URL 路由（视图由页面内状态切换），因此 `/rules` 之类的深链接返回 404 属预期，不是缺陷。
+- 已知局限：移动端**未用真机验证**（本轮以 390×844 同源 iframe 实测无横向溢出、关键路径可达，见验收报告第 9 节）；证据为匿名 `curl` 输出 + 页面 DOM 文本 + Range 量测 + localStorage 内容，未附截图。
 - 静态站点**不得**把任何 LLM API Key 放进前端源码或浏览器可读的环境变量。
