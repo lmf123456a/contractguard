@@ -171,6 +171,8 @@ npm run verify:legal → laws=10 articles=97 risks=19 全部通过
 1. 真实模型联调（§8）与 AI 服务的公网部署（§11）——负责人 2026-11-28 已决定比赛版不做这两项：不接入真实 LLM、不移植 Deno，AI 入口置灰「暂未开放」。第 7 项证据因此保持空缺，不以桩链路冒充真实调用；将来要补齐时在服务端配置 `CG_LLM_*` 后执行 `npm run test:ai-live:run`，并把 `AI_ENHANCEMENT_OPEN` 翻成 `true`。
 2. PR #32 的 740 条知识库合并（按指示暂缓，保留为独立成果）。
 3. PR #33 的 GitHub 合并：分支内容已并入本地集成分支，GitHub 上的 PR 仍 OPEN，等验收确认后处理。
+4. **开放 AI 前必须先补的待办（负责人 2026-11-28 决定暂不处理，仅登记）**：`src/App.tsx` 里 `runAiPass` 调用 `createProxyProvider({ endpoint, label })` 未传 `accessToken`，代理端若配置了 `CG_AI_ACCESS_TOKEN` 会一律 401。当前 `AI_ENHANCEMENT_OPEN = false`，该分支不可达，因此比赛版无实际影响；一旦翻闸放开入口，须先补令牌注入并让 `aiEndpointFromEnv` 强制「同源或 https」，否则等于把跨源明文请求留进链路。
+5. 仓库根目录的站点描述文件 `.ContractGuard 合同风险初筛.qoder.site`：**不纳入版本管理**，已加入 `.gitignore`，本地文件保留不动。逐字段检查结论——内容只有站点名、design（`pages: ['/']`、`capabilities: []` 即纯静态、无后端）、`publication` 的 actionId/projectId/siteId/deploymentId/releaseId、两个 SHA-256，以及 base64 内联的一份已发布 `index.html`（引用 `/assets/index-CaZc5Xeu.js`，即 V0.4 那次发布的快照）。全文无 token、无密钥、无 JWT、无 cookie、无任何 URL 携带凭证，因此不是泄密风险；不提交的理由是它记录的是**本机与发布者账号的绑定和发布状态**，每次 prepare/publish 都会改写，且队友检出后会把自己本地目录指向同一站点。发布证据在 §11 与 V0.4 验收报告里已有文字记录，不依赖此文件。
 
 已知限制（不掩饰）：
 
