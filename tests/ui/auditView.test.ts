@@ -6,15 +6,16 @@ import {
   recordSearchText,
 } from '../../src/components/auditView';
 import { loadDefaultRulePack } from '../../src/data/rules/rules';
-import type { AuditRecord } from '../../src/audit/types';
+import type { AuditRecord, RecordedResult } from '../../src/audit/types';
 import type { Decision, Finding, ReviewResult } from '../../src/types/contract';
+import type { IntegratedFinding } from '../../src/types/integration';
 
 function mkFinding(id: string, decision: Decision, quote?: string): Finding {
   return { id, ruleId: `R-${id}`, decision, quote, reason: `${id} 的理由说明`, suggestion: `${id} 的建议` };
 }
 
 function mkRecord(id: string, decisions: Decision[], quote?: string): AuditRecord {
-  const result: ReviewResult = {
+  const result: RecordedResult = {
     reviewId: id,
     createdAt: '2026-11-22T00:00:00.000Z',
     contractType: 'manufacturing_procurement',
@@ -22,7 +23,7 @@ function mkRecord(id: string, decisions: Decision[], quote?: string): AuditRecor
     rulePackId: 'pack-mfg-demo',
     ruleVersion: 1,
     clauses: [],
-    findings: decisions.map((d, i) => mkFinding(`${id}-f${i}`, d, quote)),
+    findings: decisions.map((d, i) => mkFinding(`${id}-f${i}`, d, quote)).map((f): IntegratedFinding => ({ ...f, source: 'rule' })),
   };
   return {
     recordId: id,

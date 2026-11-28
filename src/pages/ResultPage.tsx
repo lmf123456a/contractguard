@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { RunReviewOutcome } from '../app/reviewFlow';
-import type { Decision } from '../types/contract';
+import type { Decision, ReviewResult } from '../types/contract';
 import type { IntegratedReview } from '../types/integration';
-import { asIntegrated } from '../app/aiIntegration';
+import type { AiAggregate, RecordedResult } from '../audit/types';
+import { AI_LAYER_LABEL, asIntegrated } from '../app/aiIntegration';
 import { legalKb } from '../app/legalKb';
 import { contractTypeLabel, partySideLabel } from '../data/samples/samples';
 import { saveReviewRecord } from '../audit/history';
@@ -31,17 +32,6 @@ interface Props {
   onRetryAi?: () => void;
   onDropAi?: () => void;
 }
-
-const AI_STATUS_LABEL: Record<IntegratedReview['aiStatus'], string> = {
-  off: '未启用',
-  no_provider: '未接入服务',
-  consent_required: '待授权',
-  ok: '已完成',
-  failed: '调用失败',
-  timeout: '超时',
-  invalid: '返回不可用',
-  truncated: '已截断',
-};
 
 /** B-02 审查结果页：桌面双栏 / 手机单栏，左原文右结果，全部由 ReviewResult 驱动。 */
 export function ResultPage({
@@ -90,10 +80,27 @@ export function ResultPage({
 
   const isFiltering = query.trim().length > 0 || decisionFilter !== 'all';
 
+  // 保存必须落「用户当时看到的口径」：合并列表与各层计数一起进记录，
+  // 否则历史重开后比屏幕上少几条 AI 结论，AI 状态与丢弃统计也一并消失。
+  const integratedAi = useMemo<AiAggregate | undefined>(() => {
+    if (!integrated) return undefined;
+    return {
+      aiStatus: integrated.aiStatus,
+      merge: integrated.merge,
+      capability: integrated.capability,
+      ...(integrated.aiLabel ? { aiLabel: integrated.aiLabel } : {}),
+      ...(integrated.aiSummary ? { aiSummary: integrated.aiSummary } : {}),
+    };
+  }, [integrated]);
+  const savedResult = useMemo<ReviewResult | RecordedResult>(
+    () => (integrated ? { ...result, findings: integrated.findings, coverage: integrated.coverage } : result),
+    [result, integrated],
+  );
+
   function saveRecord() {
     try {
-      // 必须使用本次审查锁定的规则快照，而不是界面编辑中的副本；AI 层事件一并写入审计时间轴
-      saveReviewRecord(result, rulePack, [...outcome.events, ...(integrated?.events ?? [])]);
+      // 规则快照必须是本次审查锁定的版本，而不是界面编辑中的副本；AI 层事件一并写入审计时间轴
+      saveReviewRecord(savedResult, rulePack, [...outcome.events, ...(integrated?.events ?? [])], undefined, integratedAi);
       setSaveNotice({ ok: true, text: '已保存到本机浏览器审计历史（不含完整合同原文）。' });
       onRecordSaved?.();
     } catch (error) {
@@ -155,13 +162,18 @@ export function ResultPage({
                   : 'border-slate-200 bg-slate-50 text-slate-500'
               }`}
             >
-              AI 增强 {integrated.coverage.ai} 条（{AI_STATUS_LABEL[integrated.aiStatus]}
+              AI 增强 {integrated.coverage.ai} 条（{AI_LAYER_LABEL[integrated.aiStatus]}
               {integrated.aiLabel ? ` · ${integrated.aiLabel}` : ''}）
             </span>
           )}
           {aiRequested && !integrated && (
             <span className="rounded border border-slate-200 px-2 py-0.5 text-slate-500">
               AI 增强{aiRunning ? '进行中…' : aiConsented ? '待执行' : '未授权'}
+            </span>
+          )}
+          {!aiRequested && !integrated && (
+            <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-500">
+              AI 增强未启用 · 正文未离开本机
             </span>
           )}
         </div>

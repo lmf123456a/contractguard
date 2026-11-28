@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AuditRecord } from '../audit/types';
 import { deleteReviewRecords, isLegacyRecord, listReviewRecords } from '../audit/history';
 import { exportReviewRecords, verifyExportJson } from '../audit/export';
+import { AI_LAYER_LABEL } from '../app/aiIntegration';
 import { contractTypeLabel, partySideLabel } from '../data/samples/samples';
 import { AuditTimeline } from '../components/AuditTimeline';
 import { countDecisions, applyRecordView, sortBySavedAtDesc, type RecordFilter, type RiskProfile } from '../components/auditView';
@@ -281,6 +282,13 @@ export function AuditHistoryPage({ onRecordsChanged, focusRecordId = null }: Pro
                   </span>
                   {!legacy && <span className="text-xs text-slate-500">{partySideLabel[r.result.partySide]}</span>}
                   <span className="text-xs text-slate-500">规则 v{r.rulePack.version}</span>
+                  {r.result.ai && (
+                    <span className="text-xs text-slate-500">
+                      AI 增强 {r.result.ai.merge.aiAccepted + r.result.ai.merge.aiFoldedIntoLocal} 条 · {AI_LAYER_LABEL[r.result.ai.aiStatus]}
+                      {r.result.ai.aiLabel ? ` · ${r.result.ai.aiLabel}` : ''}
+                      {r.result.ai.merge.aiRejected.length > 0 ? ` · 丢弃 ${r.result.ai.merge.aiRejected.length} 条` : ''}
+                    </span>
+                  )}
                   <span className="text-xs text-slate-500">
                     {counts.hit + counts.needsReview + counts.pass === 0
                       ? '未形成有效审查结论'

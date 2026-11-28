@@ -43,6 +43,18 @@ const STATUS_TEXT: Record<AiLayerStatus, string> = {
   truncated: 'AI 返回被截断，结论可能不完整',
 };
 
+/** 界面用的短标签：结果页与历史页共用，避免同一 AI 状态在两个页面写法不同。 */
+export const AI_LAYER_LABEL: Record<AiLayerStatus, string> = {
+  off: '未启用',
+  no_provider: '未接入服务',
+  consent_required: '待授权',
+  ok: '已完成',
+  failed: '调用失败',
+  timeout: '超时',
+  invalid: '返回不可用',
+  truncated: '已截断',
+};
+
 /** 本地结论补齐来源层：旧结果缺 `source` 时按规则引擎处理，与 `FindingCard` 的口径一致。 */
 function toIntegrated(finding: Finding): IntegratedFinding {
   return { ...finding, source: finding.source ?? 'rule' };

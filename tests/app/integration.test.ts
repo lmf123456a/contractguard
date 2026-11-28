@@ -21,6 +21,10 @@ import {
 } from '../../src/app/legalBasis';
 import { asIntegrated, capabilityNotices, compareFindings, integrateReview, mergeAiFindings } from '../../src/app/aiIntegration';
 import { runReview, type RunReviewOutcome } from '../../src/app/reviewFlow';
+import { listReviewRecords, saveReviewRecord } from '../../src/audit/history';
+import { exportReviewRecord, verifyExportJson } from '../../src/audit/export';
+import type { AiAggregate } from '../../src/audit/types';
+import { memoryStorage } from '../audit/memory-storage';
 
 /**
  * 集成接缝的契约测试（A）。B 的法律知识库与 C 的 AI 模块都还没合入本分支，
@@ -578,5 +582,68 @@ describe('结果页数据接缝：来源标识、统计与排序', () => {
     const merged = await integrateReview(outcome, RAW, { mode: 'on', provider, kb });
     expect(merged.aiSummary).toBe('整体风险可控，重点关注付款节奏');
     expect(merged.findings).toHaveLength(LOCAL.length + 1);
+  });
+});
+
+describe('AI 合并结果写入审计历史（结果页保存口径）', () => {
+  type Merged = Awaited<ReturnType<typeof integrateReview>>;
+
+  /** 与 ResultPage 的两个映射保持一致：页面改了口径，这里必须一起红。 */
+  function toSavedResult(integrated: Merged) {
+    return { ...integrated.result, findings: integrated.findings, coverage: integrated.coverage };
+  }
+  function toAiAggregate(integrated: Merged): AiAggregate {
+    return {
+      aiStatus: integrated.aiStatus,
+      merge: integrated.merge,
+      capability: integrated.capability,
+      ...(integrated.aiLabel ? { aiLabel: integrated.aiLabel } : {}),
+      ...(integrated.aiSummary ? { aiSummary: integrated.aiSummary } : {}),
+    };
+  }
+
+  it('保存的是合并后的列表：AI 补充项、统计与能力声明一起进历史', async () => {
+    const outcome = outcomeStub();
+    const provider = stubProvider(() => ({
+      status: 'ok',
+      model: 'stub-7b',
+      summary: '整体风险偏高',
+      findings: [
+        { clientKey: 'ai-1', reason: '单方变更权过大', suggestion: '改为协商一致', ...span('乙方逾期交付的，按日支付合同总价 0.5% 的违约金') },
+        { reason: '缺少正文', suggestion: '' },
+      ],
+    }));
+    const integrated = await integrateReview(outcome, RAW, { mode: 'on', provider, kb: makeKb() });
+    const store = memoryStorage();
+    saveReviewRecord(toSavedResult(integrated), outcome.rulePack, [...outcome.events, ...integrated.events], store, toAiAggregate(integrated));
+
+    const record = listReviewRecords(store)[0];
+    expect(record.result.findings).toHaveLength(LOCAL.length + 1);
+    const added = record.result.findings.filter((f) => f.source === 'ai');
+    expect(added.map((f) => f.ruleId)).toEqual(['AI:ai-1']);
+    expect(record.result.coverage).toEqual({ logic: 1, rule: 2, semantic: 0, ai: 1 });
+    expect(record.result.ai?.aiStatus).toBe('ok');
+    expect(record.result.ai?.aiLabel).toContain('stub-7b');
+    expect(record.result.ai?.merge).toMatchObject({ localFindings: LOCAL.length, aiAccepted: 1, aiRejected: [{ reason: '缺少复核建议 suggestion' }] });
+    expect(record.result.ai?.capability[0].text).toContain('丢弃 1 条');
+    // 历史时间轴里要能看到 AI 层那条事件，否则审计回放只剩本地三层
+    expect(record.events.some((e) => String(e.summary).includes('AI 增强层'))).toBe(true);
+  });
+
+  it('导出与完整性校验覆盖 AI 字段：改动合并统计后校验必须失败', async () => {
+    const outcome = outcomeStub();
+    const provider = stubProvider(() => ({ status: 'ok', findings: [{ reason: 'AI 补充风险', suggestion: '核对' }] }));
+    const integrated = await integrateReview(outcome, RAW, { mode: 'on', provider, kb: makeKb() });
+    const store = memoryStorage();
+    saveReviewRecord(toSavedResult(integrated), outcome.rulePack, integrated.events, store, toAiAggregate(integrated));
+    const record = listReviewRecords(store)[0];
+
+    const text = await exportReviewRecord(record.recordId, store);
+    await expect(verifyExportJson(text)).resolves.toMatchObject({ ok: true });
+
+    const payload = JSON.parse(text) as { record: { result: { ai: { merge: { aiAccepted: number } } } } };
+    expect(payload.record.result.ai.merge.aiAccepted).toBe(1);
+    payload.record.result.ai.merge.aiAccepted = 99;
+    await expect(verifyExportJson(JSON.stringify(payload))).resolves.toMatchObject({ ok: false });
   });
 });

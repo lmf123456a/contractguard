@@ -1,5 +1,6 @@
-import type { AuditEvent, ReviewResult, RulePack } from '../types/contract';
-import type { AuditRecord, StorageLike } from './types';
+import type { AuditEvent, Finding, ReviewResult, RulePack } from '../types/contract';
+import type { IntegratedFinding } from '../types/integration';
+import type { AiAggregate, AuditRecord, RecordedResult, StorageLike } from './types';
 import { newEvent } from './events';
 
 const STORAGE_KEY = 'contractguard.audit.v1';
@@ -54,24 +55,35 @@ function writeAll(storage: StorageLike, records: AuditRecord[]): void {
   }
 }
 
+/** 结论补齐来源层后写入记录：本地结论按规则引擎记，AI 补充项原样保留。 */
+function toRecorded(result: ReviewResult | RecordedResult, ai?: AiAggregate): RecordedResult {
+  const findings: readonly (Finding | IntegratedFinding)[] = result.findings;
+  return {
+    ...result,
+    findings: findings.map((f): IntegratedFinding => ({ ...f, source: f.source ?? 'rule' })),
+    ...(ai ? { ai } : {}),
+  };
+}
+
 /** 历史不保存完整合同原文：条款只留标题与偏移，风险引用保留短引文。 */
-function redactResult(result: ReviewResult): ReviewResult {
+function redactResult(result: RecordedResult): RecordedResult {
   const clone = structuredClone(result);
   clone.clauses = clone.clauses.map((c) => ({ ...c, text: '' }));
   return clone;
 }
 
 export function saveReviewRecord(
-  result: ReviewResult,
+  result: ReviewResult | RecordedResult,
   rulesSnapshot: RulePack,
   events: AuditEvent[],
   storage?: StorageLike,
+  ai?: AiAggregate,
 ): void {
   const target = resolveStorage(storage);
   const record: AuditRecord = {
     recordId: result.reviewId,
     savedAt: new Date().toISOString(),
-    result: redactResult(result),
+    result: redactResult(toRecorded(result, ai)),
     rulePack: structuredClone(rulesSnapshot),
     events: [
       ...structuredClone(events),
