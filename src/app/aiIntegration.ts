@@ -48,6 +48,26 @@ function toIntegrated(finding: Finding): IntegratedFinding {
   return { ...finding, source: finding.source ?? 'rule' };
 }
 
+/** 未启用/未跑成 AI 时页面也要拿到同一类型的列表，省掉 B 侧的分支判断。 */
+export function asIntegrated(findings: readonly Finding[]): IntegratedFinding[] {
+  return findings.map(toIntegrated);
+}
+
+/**
+ * 结论排序：命中 → 需复核 → 通过，同级按风险等级高→低，再按来源层与原文位置。
+ * 页面复用同一个比较器，避免「结果页一个顺序、导出另一个顺序」的口径漂移。
+ */
+export function compareFindings(a: IntegratedFinding, b: IntegratedFinding): number {
+  const byDecision = DECISION_WEIGHT[a.decision] - DECISION_WEIGHT[b.decision];
+  if (byDecision !== 0) return byDecision;
+  const bySeverity = (a.severity ? SEVERITY_WEIGHT[a.severity] : 3) - (b.severity ? SEVERITY_WEIGHT[b.severity] : 3);
+  if (bySeverity !== 0) return bySeverity;
+  if (a.source !== b.source) return a.source === 'ai' ? 1 : -1; // 同级同层时本地结论优先
+  const byStart = (a.start ?? Number.MAX_SAFE_INTEGER) - (b.start ?? Number.MAX_SAFE_INTEGER);
+  if (byStart !== 0) return byStart;
+  return a.ruleId.localeCompare(b.ruleId);
+}
+
 function localOnly(outcome: RunReviewOutcome): IntegratedFinding[] {
   return outcome.result.findings.map(toIntegrated);
 }
@@ -87,19 +107,16 @@ function validateDraft(
   let start: number | undefined;
   let end: number | undefined;
   if (quote !== undefined) {
-    const given = typeof draft.start === 'number' && typeof draft.end === 'number' && rawText.slice(draft.start, draft.end) === quote;
-    if (given) {
-      start = draft.start;
-      end = draft.end;
-    } else {
-      // 偏移缺失或切不回来时，只接受全文唯一出现位置；否则丢弃，避免高亮指错地方
-      const first = rawText.indexOf(quote);
-      if (first < 0 || rawText.indexOf(quote, first + 1) !== -1) {
-        return { rejection: { clientKey, reason: '引用原文无法从合同正文唯一定位，已丢弃以免高亮指错位置' } };
-      }
-      start = first;
-      end = first + quote.length;
+    // 引用在正文中出现多次时，任何偏移都可能是错的：宁可不显示这条 AI 结论，
+    // 也不能把高亮指到另一处相同表述上（用户会误判「原文真的这样写」的位置）。
+    const first = rawText.indexOf(quote);
+    if (first < 0) return { rejection: { clientKey, reason: '引用原文无法从合同正文定位，已丢弃以免虚构证据' } };
+    if (rawText.indexOf(quote, first + 1) !== -1) {
+      return { rejection: { clientKey, reason: '引用原文在合同中多次出现，无法唯一定位，已丢弃以免高亮指错位置' } };
     }
+    const given = typeof draft.start === 'number' && typeof draft.end === 'number' && rawText.slice(draft.start, draft.end) === quote;
+    start = given ? draft.start : first;
+    end = given ? draft.end : first + quote.length;
   }
 
   const claims = partitionClaimedBasis(draft.claimedBasisRefs, profile.kb);
@@ -123,6 +140,7 @@ function validateDraft(
       ...(claims.unverified.length > 0 ? { unverifiedClaims: claims.unverified } : {}),
     },
   };
+  if (typeof draft.title === 'string' && draft.title.trim()) finding.title = draft.title.trim();
   if (typeof draft.clauseId === 'string' && draft.clauseId) finding.clauseId = draft.clauseId;
   if (quote !== undefined) {
     finding.quote = quote;
@@ -149,6 +167,7 @@ export function mergeAiFindings(
   const rejections: AiRejection[] = [];
   let aiAccepted = 0;
   let aiFoldedIntoLocal = 0;
+  let aiNeedsReview = 0;
 
   drafts.forEach((draft, index) => {
     const check = validateDraft(draft, index, rawText, provider, profile);
@@ -170,22 +189,18 @@ export function mergeAiFindings(
       if (incoming.suggestion && !sameRisk.suggestion.includes(incoming.suggestion)) {
         sameRisk.suggestion = `${sameRisk.suggestion}（AI 补充：${incoming.suggestion}）`;
       }
+      // 同一个风险允许并列两个来源：AI 核验过的条文若本地没引用就补进依据，但不改本地结论的来源层
+      if (incoming.basisRefs?.length) {
+        sameRisk.basisRefs = [...new Set([...(sameRisk.basisRefs ?? []), ...incoming.basisRefs])];
+      }
       return;
     }
     aiAccepted += 1;
+    if (incoming.decision === 'needs_review') aiNeedsReview += 1;
     findings.push(incoming);
   });
 
-  findings.sort((a, b) => {
-    const byDecision = DECISION_WEIGHT[a.decision] - DECISION_WEIGHT[b.decision];
-    if (byDecision !== 0) return byDecision;
-    const bySeverity = (a.severity ? SEVERITY_WEIGHT[a.severity] : 3) - (b.severity ? SEVERITY_WEIGHT[b.severity] : 3);
-    if (bySeverity !== 0) return bySeverity;
-    if (a.source !== b.source) return a.source === 'ai' ? 1 : -1; // 同级同层时本地结论优先
-    const byStart = (a.start ?? Number.MAX_SAFE_INTEGER) - (b.start ?? Number.MAX_SAFE_INTEGER);
-    if (byStart !== 0) return byStart;
-    return a.ruleId.localeCompare(b.ruleId);
-  });
+  findings.sort(compareFindings);
 
   return {
     findings,
@@ -194,14 +209,24 @@ export function mergeAiFindings(
       aiRawFindings: drafts.length,
       aiAccepted,
       aiFoldedIntoLocal,
+      aiNeedsReview,
       aiRejected: rejections,
       finalFindings: findings.length,
     },
   };
 }
 
+/** AI 一条都没保留下来时，「需复核的 AI 结论」必然是 0，故由未接入/失败分支直接构造。 */
 function emptyMerge(local: number): MergeReport {
-  return { localFindings: local, aiRawFindings: 0, aiAccepted: 0, aiFoldedIntoLocal: 0, aiRejected: [], finalFindings: local };
+  return {
+    localFindings: local,
+    aiRawFindings: 0,
+    aiAccepted: 0,
+    aiFoldedIntoLocal: 0,
+    aiNeedsReview: 0,
+    aiRejected: [],
+    finalFindings: local,
+  };
 }
 
 /** 条文上下文按「本次真正启用的规则所覆盖的检查项」取，避免把整个知识库塞给模型。 */
@@ -217,9 +242,14 @@ async function callProvider(
   profile: AiIntegrationProfile,
   targets: RuleTarget[],
 ): Promise<{ status: AiLayerStatus; response?: AiReviewResponse }> {
-  const timeoutMs = profile.timeoutMs ?? AI_DEFAULT_TIMEOUT_MS;
+  // provider 自己声明的等待上限优先于页面内默认值：代理要等服务端超时+重试跑完，mock 不需要
+  const timeoutMs = profile.timeoutMs ?? provider.waitMs ?? AI_DEFAULT_TIMEOUT_MS;
   const controller = new AbortController();
   let fired = false;
+  // 页面级取消（改文本、切场景、点「本次不用 AI」）与本层超时共用同一个 signal，
+  // 否则用户已经看不到结果了，合同正文还在网络上飞。
+  if (profile.signal?.aborted) controller.abort();
+  else profile.signal?.addEventListener('abort', () => controller.abort(), { once: true });
   const timer = setTimeout(() => {
     fired = true;
     controller.abort();
@@ -315,7 +345,7 @@ export async function integrateReview(
     status: AiLayerStatus,
     findings: IntegratedFinding[],
     merge: MergeReport,
-    options: { aiLabel?: string; truncated?: boolean },
+    options: { aiLabel?: string; truncated?: boolean; aiSummary?: string },
   ): IntegratedReview => {
     const event = newEvent(
       outcome.result.reviewId,
@@ -328,9 +358,11 @@ export async function integrateReview(
         aiStatus: status,
         aiAccepted: merge.aiAccepted,
         aiFoldedIntoLocal: merge.aiFoldedIntoLocal,
+        aiNeedsReview: merge.aiNeedsReview,
         aiRejected: merge.aiRejected.length,
         finalFindings: merge.finalFindings,
         aiEgress: profile.provider?.egress ?? 'local',
+        ...(options.aiLabel ? { aiLabel: options.aiLabel } : {}),
       },
     );
     return {
@@ -344,6 +376,7 @@ export async function integrateReview(
       },
       aiStatus: status,
       ...(options.aiLabel ? { aiLabel: options.aiLabel } : {}),
+      ...(options.aiSummary ? { aiSummary: options.aiSummary } : {}),
       merge,
       capability: capabilityNotices(status, merge, options.truncated),
       events: [event],
@@ -367,8 +400,11 @@ export async function integrateReview(
     return build(call.status, localOnly(outcome), emptyMerge(localCount), { aiLabel: provider.label });
   }
   const merged = mergeAiFindings(outcome.result.findings, call.response.findings, rawText, provider, profile);
+  // 模型名由响应回传，界面据此记录「实际调用的模型」，而不是只写 provider 的静态标签
+  const aiLabel = call.response.model ? `${provider.label} · ${call.response.model}` : provider.label;
   return build(call.response.truncated ? 'truncated' : 'ok', merged.findings, merged.report, {
-    aiLabel: provider.label,
+    aiLabel,
     truncated: call.response.truncated,
+    aiSummary: call.response.summary,
   });
 }

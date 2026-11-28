@@ -112,6 +112,8 @@ export interface AiReviewRequest {
 export interface AiFindingDraft {
   /** C 侧稳定标识，仅用于审计与日志对齐。 */
   clientKey?: string;
+  /** 风险标题；缺省时界面只能退回规则编号，读者看不到「这条在说什么」。 */
+  title?: string;
   /**
    * 允许 `'pass'` 出现在入参里，是因为模型确实可能这么返回；A 的校验器会拒绝并计入丢弃原因，
    * 而不是让编译期类型替运行时装作不可能。缺省按 `needs_review` 处理。
@@ -140,6 +142,11 @@ export interface AiReviewResponse {
   model?: string;
   promptVersion?: string;
   durationMs?: number;
+  /**
+   * 模型给出的总体概括。界面只能作为「AI 摘要（模型生成，不构成结论）」展示，
+   * 不得据此写「未发现风险」——它既不受原文校验约束，也可能被合同正文里的诱导语句影响。
+   */
+  summary?: string;
 }
 
 export interface AiReviewFailure {
@@ -157,6 +164,11 @@ export interface AiReviewProvider {
   review(request: AiReviewRequest): Promise<AiReviewResponse | AiReviewFailure>;
   /** 正文超过该长度时 A 先提示，避免静默截断（缺省由 A 用保守值）。 */
   maxInputChars?: number;
+  /**
+   * 该 provider 期望的等待上限。代理要在服务端超时+重试跑完之前保持连接，
+   * 比页面内 mock 长得多；缺省仍由 A 的 `timeoutMs` / `AI_DEFAULT_TIMEOUT_MS` 决定。
+   */
+  waitMs?: number;
 }
 
 /* ========================= 3. AI 增强审查开关（A） ========================= */
@@ -169,6 +181,8 @@ export interface AiIntegrationProfile {
   consent?: boolean;
   timeoutMs?: number;
   kb?: LegalKb;
+  /** 页面级取消信号：用户改文本/切场景后不再需要这份回包，A 立刻中断在途请求而不只是丢弃结果。 */
+  signal?: AbortSignal;
 }
 
 export const AI_DEFAULT_TIMEOUT_MS = 20_000;
@@ -181,6 +195,11 @@ export type IntegratedFindingSource = FindingSource | 'ai';
 
 export interface IntegratedFinding extends Omit<Finding, 'source'> {
   source: IntegratedFindingSource;
+  /**
+   * 风险标题。本地结论不携带——它的标题就是规则名，由页面从规则包快照取，避免两处口径不一致；
+   * AI 结论没有规则名，必须自带标题，否则界面只能显示 `AI:ai-3` 这类读者看不懂的编号。
+   */
+  title?: string;
   /** AI 结论的溯源信息；本地结论不携带。 */
   aiProvenance?: {
     provider: string;
@@ -203,6 +222,8 @@ export interface MergeReport {
   aiAccepted: number;
   /** 与本地结论判为同一风险而合并掉的条数。 */
   aiFoldedIntoLocal: number;
+  /** 保留下来的 AI 结论中判定为「需人工复核」的条数，界面据此区分 AI 的确信程度。 */
+  aiNeedsReview: number;
   aiRejected: AiRejection[];
   finalFindings: number;
 }
@@ -223,6 +244,8 @@ export interface IntegratedReview {
   coverage: { logic: number; rule: number; semantic: number; ai: number };
   aiStatus: AiLayerStatus;
   aiLabel?: string;
+  /** 模型返回的总体概括，仅在 `aiStatus === 'ok' | 'truncated'` 且非空时存在；界面必须标注为模型生成内容。 */
+  aiSummary?: string;
   merge: MergeReport;
   capability: CapabilityNotice[];
   /** 需要追加进本次审查时间轴的事件（AI 层状态、合并计数）。保存历史时与 `runReview` 的事件一并写入。 */

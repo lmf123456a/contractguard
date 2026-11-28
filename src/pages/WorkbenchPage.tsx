@@ -13,6 +13,13 @@ interface Props {
   onStartReview: () => void;
   reviewError: string | null;
   onOpenRules?: () => void;
+  /** AI 增强开关（默认关闭）。仅工作台本地态，不写存储，刷新即回落到「纯本地」。 */
+  aiEnabled: boolean;
+  /** 当前部署是否接入了 AI 审查服务；未接入时开关不可用，界面不假装能开启。 */
+  aiAvailable: boolean;
+  aiConsented: boolean;
+  onAiChange: (next: boolean) => void;
+  onAiConsentChange: (next: boolean) => void;
 }
 
 /** B-01 审查工作台：hero 标题、场景/立场选择、粘贴上传区与审查触发。 */
@@ -25,6 +32,11 @@ export function WorkbenchPage({
   onStartReview,
   reviewError,
   onOpenRules,
+  aiEnabled,
+  aiAvailable,
+  aiConsented,
+  onAiChange,
+  onAiConsentChange,
 }: Props) {
   const info = modeInfo(mode);
   const open = isModeOpen(mode, info.partySide);
@@ -103,6 +115,58 @@ export function WorkbenchPage({
         onChange={onRawTextChange}
         samples={samplesForContractType(mode)}
       />
+
+      <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4" aria-label="AI 增强审查开关">
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 accent-blue-600 disabled:cursor-not-allowed"
+            checked={aiEnabled}
+            disabled={!aiAvailable}
+            onChange={(e) => onAiChange(e.target.checked)}
+          />
+          <span>
+            <span className="font-medium text-slate-700">启用 AI 增强审查（可选，默认关闭）</span>
+            <span className="block text-xs text-slate-500">
+              关闭时只执行浏览器本地三层审查：不调用任何模型、不上传合同正文，历史记录与其余功能完全不受影响。
+            </span>
+          </span>
+        </label>
+
+        {!aiAvailable ? (
+          <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-600">
+            当前部署未接入 AI 审查服务，本版本只提供本地规则初筛。开启服务端后可在此处使用。
+          </p>
+        ) : (
+          aiEnabled && (
+            <>
+              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                <p className="font-medium">开启前请确认：合同正文将被上传</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                  <li>勾选下方同意后，合同<b>正文全文</b>会发送到本项目的 AI 审查服务，并由其转发给第三方大模型处理。</li>
+                  <li>请勿上传含真实姓名、证件号、银行账号或商业秘密的合同，建议先做脱敏。</li>
+                  <li>模型密钥只存在于服务端环境变量，浏览器不接触；请求超时或失败时本地结果照常保留。</li>
+                  <li>AI 结论属于辅助判断，仍要经原文定位与法律知识库核验，不构成法律意见。</li>
+                </ul>
+              </div>
+              <label className="mt-2 flex items-start gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-4 w-4 accent-blue-600"
+                  checked={aiConsented}
+                  onChange={(e) => onAiConsentChange(e.target.checked)}
+                />
+                <span>我已阅读上述提示，同意本次会话内上传合同正文进行 AI 增强审查。</span>
+              </label>
+              {!aiConsented && (
+                <p className="mt-1 text-xs text-slate-500">
+                  未勾选同意时，审查只执行本地三层链路，不会发起任何网络请求；结果页也可以再决定是否授权。
+                </p>
+              )}
+            </>
+          )
+        )}
+      </section>
 
       {noRules && (
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700">

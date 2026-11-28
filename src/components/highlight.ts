@@ -30,7 +30,19 @@ interface ValidRange {
   end: number;
 }
 
-export function buildHighlightPlan(rawText: string, findings: Finding[]): HighlightPlan {
+/**
+ * 高亮只用到 id/decision/quote/start/end 五个字段，因此按结构化类型收参：
+ * 集成后的 `IntegratedFinding` 把 `source` 放宽到含 `'ai'`，若这里写死 `Finding` 就接不进来。
+ */
+export interface LocatableFinding {
+  id: string;
+  decision: Finding['decision'];
+  quote?: string;
+  start?: number;
+  end?: number;
+}
+
+export function buildHighlightPlan(rawText: string, findings: readonly LocatableFinding[]): HighlightPlan {
   const failures: LocateFailure[] = [];
   const ranges: ValidRange[] = [];
 
@@ -70,14 +82,14 @@ export function buildHighlightPlan(rawText: string, findings: Finding[]): Highli
 }
 
 /** 页面判断哪些卡片可以显示定位按钮：与渲染共用同一份计划，避免逻辑漂移。 */
-export function getLocatableIds(rawText: string, findings: Finding[]): Set<string> {
+export function getLocatableIds(rawText: string, findings: readonly LocatableFinding[]): Set<string> {
   return buildHighlightPlan(rawText, findings).locatableIds;
 }
 
 export type MarkTone = 'hit' | 'review' | 'selected';
 
 /** 分段标记的视觉优先级：选中 > 命中 > 需复核。pass 不参与高亮。 */
-export function markTone(findingIds: string[], findings: Finding[], selectedId: string | null): MarkTone {
+export function markTone(findingIds: string[], findings: readonly LocatableFinding[], selectedId: string | null): MarkTone {
   if (selectedId && findingIds.includes(selectedId)) return 'selected';
   const covering = findings.filter((f) => findingIds.includes(f.id));
   return covering.some((f) => f.decision === 'hit') ? 'hit' : 'review';

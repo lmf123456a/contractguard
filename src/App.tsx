@@ -1,6 +1,10 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ContractType, RulePack } from './types/contract';
+import type { IntegratedReview } from './types/integration';
 import { runReview, type RunReviewOutcome } from './app/reviewFlow';
+import { integrateReview } from './app/aiIntegration';
+import { AI_PROVIDER_LABEL, createProxyProvider, aiEndpointFromEnv } from './app/aiProvider';
+import { legalKb } from './app/legalKb';
 import { loadSampleIntoChannel } from './app/sampleIntake';
 import { loadDefaultRulePack, loadEmploymentRulePack } from './data/rules/rules';
 import {
@@ -82,6 +86,11 @@ export default function App() {
   // 审查时的文本快照：结果页偏移相对它计算，工作台后续编辑不破坏定位
   const [reviewedText, setReviewedText] = useState('');
   const [reviewError, setReviewError] = useState<string | null>(null);
+  /* AI 增强：开关默认关闭，授权与在途请求都只活在本次会话，刷新即回到「纯本地」，不留隐式授权 */
+  const [aiOn, setAiOn] = useState(false);
+  const [aiConsent, setAiConsent] = useState(false);
+  const [integrated, setIntegrated] = useState<IntegratedReview | null>(null);
+  const [aiRunning, setAiRunning] = useState(false);
   // 侧栏「最近记录」点入审计页时自动展开的目标记录
   const [auditFocusId, setAuditFocusId] = useState<string | null>(null);
   // 合同样例二级目录的折叠状态（默认全部展开）
@@ -93,6 +102,15 @@ export default function App() {
       return [];
     }
   });
+
+  // AI 代理端点只在构建期注入，且必须是同源路径（前端永远拿不到模型密钥）
+  const aiAvailable = aiEndpointFromEnv() !== null;
+  // 世代号：切场景、换样例、改文本、重复点击都会 ++，回包时世代不符就整份丢弃
+  const generationRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+
+  // 离开页面时取消在途请求：不能让上一份合同的正文继续留在网络层
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   // 保存/删除审计记录后刷新侧栏「最近记录」，避免列表停留在旧快照
   function refreshRecentRecords() {
@@ -119,12 +137,23 @@ export default function App() {
     outcome.rulePack.id === packs[mode].id &&
     outcome.rulePack.version !== packs[mode].version;
 
+  /** 作废在途的 AI 结果：文本/场景一变，旧回包对应的偏移就不再成立。 */
+  function invalidateAi() {
+    generationRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setAiRunning(false);
+    setIntegrated(null);
+  }
+
   function setRawText(text: string) {
+    if (text !== rawText) invalidateAi();
     setDrafts((d) => ({ ...d, [mode]: text }));
   }
 
   function switchMode(next: ContractType) {
     if (next === mode) return;
+    invalidateAi();
     setMode(next);
     // 模式切换隔离：清空旧结果、旧事件与错误；输入草稿按模式各自保留，不互相串用
     setOutcome(null);
@@ -138,6 +167,7 @@ export default function App() {
     if (!sample) return;
     // 落点通道由样例分组决定：劳动样例进劳动模式，另一通道的草稿原样保留
     const next = loadSampleIntoChannel(drafts, sample);
+    invalidateAi();
     setMode(next.mode);
     setDrafts(next.drafts);
     setOutcome(null);
@@ -146,25 +176,87 @@ export default function App() {
     setView('workbench');
   }
 
-  function startReview(text: string = rawText) {
-    setReviewError(null);
-    try {
-      const info = modeInfo(mode);
-      const next = runReview({
-        rawText: text,
-        contractType: mode,
-        partySide: info.partySide,
-        rulePack: packs[mode],
-      });
-      setOutcome(next);
-      setReviewedText(text);
-      setView('result');
-    } catch (error) {
-      setOutcome(null);
-      setReviewError(error instanceof Error ? error.message : String(error));
-      setView('workbench');
+  function toggleAi(next: boolean) {
+    setAiOn(next);
+    // 关掉开关即撤回外发授权；再打开必须重新确认，不沿用「上次同意过」
+    if (!next) {
+      setAiConsent(false);
+      invalidateAi();
     }
   }
+
+  /** 在已经锁定的本地结果上补跑 AI 层；授权、重试、切回结果页都走这一个入口。 */
+  const runAiPass = useCallback((local: RunReviewOutcome, text: string, consent: boolean) => {
+    const generation = ++generationRef.current;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setIntegrated(null);
+    setAiRunning(true);
+    void (async () => {
+      const endpoint = aiEndpointFromEnv();
+      const provider = endpoint
+        ? createProxyProvider({ endpoint, label: AI_PROVIDER_LABEL })
+        : undefined;
+      const merged = await integrateReview(local, text, {
+        mode: 'on',
+        kb: legalKb,
+        consent,
+        signal: controller.signal,
+        ...(provider ? { provider } : {}),
+      });
+      // 世代不符 = 用户已改文本或已切场景，这份回包对应的偏移不再成立
+      if (generationRef.current !== generation) return;
+      setIntegrated(merged);
+      setAiRunning(false);
+    })();
+  }, []);
+
+  const startReview = useCallback(
+    (text: string = rawText) => {
+      setReviewError(null);
+      invalidateAi();
+      let local: RunReviewOutcome;
+      try {
+        const info = modeInfo(mode);
+        local = runReview({
+          rawText: text,
+          contractType: mode,
+          partySide: info.partySide,
+          rulePack: packs[mode],
+        });
+      } catch (error) {
+        setOutcome(null);
+        setReviewError(error instanceof Error ? error.message : String(error));
+        setView('workbench');
+        return;
+      }
+      setOutcome(local);
+      setReviewedText(text);
+      setView('result');
+      // 本地结果先落地展示；AI 只在「开关开 + 已同意 + 已接入」时才追加，任何缺项都不静默假装跑过
+      if (aiOn && aiConsent && aiAvailable) runAiPass(local, text, true);
+    },
+    [mode, packs, rawText, aiOn, aiConsent, aiAvailable, runAiPass],
+  );
+
+  /** 用户在结果页现场同意上传：记住授权并立刻补跑，不用重跑本地层。 */
+  function grantConsentAndRun() {
+    setAiConsent(true);
+    if (outcome) runAiPass(outcome, reviewedText, true);
+  }
+
+  function retryAi() {
+    if (outcome) runAiPass(outcome, reviewedText, aiConsent);
+  }
+
+  function dropAi() {
+    invalidateAi();
+    setAiOn(false);
+    setAiConsent(false);
+  }
+
+  const aiRequested = aiOn && aiAvailable;
 
   const page =
     view === 'rules' ? (
@@ -186,6 +278,11 @@ export default function App() {
         onStartReview={() => startReview()}
         reviewError={reviewError}
         onOpenRules={() => setView('rules')}
+        aiEnabled={aiOn}
+        aiAvailable={aiAvailable}
+        aiConsented={aiConsent}
+        onAiChange={toggleAi}
+        onAiConsentChange={setAiConsent}
       />
     );
 
@@ -227,8 +324,13 @@ export default function App() {
               </button>
             )}
           </nav>
-          <span className="ml-auto hidden shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-500 sm:inline-flex">
-            浏览器本地处理 · 不上传
+          {/* 隐私声明必须跟着授权状态变：已同意上传还写「不上传」就是假承诺 */}
+          <span
+            className={`ml-auto hidden shrink-0 rounded-full px-3 py-1 text-xs sm:inline-flex ${
+              aiRequested && aiConsent ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500'
+            }`}
+          >
+            {aiRequested && aiConsent ? '本次可能上传合同正文至 AI 服务' : '浏览器本地处理 · 不上传'}
           </span>
         </div>
       </header>
@@ -323,6 +425,13 @@ export default function App() {
               onRerun={() => startReview(reviewedText)}
               onBack={() => setView('workbench')}
               onRecordSaved={refreshRecentRecords}
+              integrated={integrated}
+              aiRequested={aiRequested}
+              aiConsented={aiConsent}
+              aiRunning={aiRunning}
+              onGrantConsent={grantConsentAndRun}
+              onRetryAi={retryAi}
+              onDropAi={dropAi}
             />
           ) : (
             page

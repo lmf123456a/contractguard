@@ -5,6 +5,7 @@ import type {
   AiReviewProvider,
   AiReviewRequest,
   AiReviewResponse,
+  IntegratedFinding,
   LegalArticleView,
   LegalKb,
   LegalKbQuery,
@@ -18,7 +19,7 @@ import {
   RISK_TYPE_BY_TARGET,
   toCnArticleNumber,
 } from '../../src/app/legalBasis';
-import { capabilityNotices, integrateReview, mergeAiFindings } from '../../src/app/aiIntegration';
+import { asIntegrated, capabilityNotices, compareFindings, integrateReview, mergeAiFindings } from '../../src/app/aiIntegration';
 import { runReview, type RunReviewOutcome } from '../../src/app/reviewFlow';
 
 /**
@@ -424,7 +425,7 @@ describe('接口二与接口四：AI 结论的输入校验、合并与去重', (
 });
 
 describe('接口五：能力声明与既有链路兼容', () => {
-  const base = { localFindings: 3, aiRawFindings: 2, aiAccepted: 1, aiFoldedIntoLocal: 1, aiRejected: [], finalFindings: 4 };
+  const base = { localFindings: 3, aiRawFindings: 2, aiAccepted: 1, aiFoldedIntoLocal: 1, aiNeedsReview: 0, aiRejected: [], finalFindings: 4 };
 
   it('AI 成功且完整时给出条数账，不写能力受限', () => {
     const notices = capabilityNotices('ok', base);
@@ -482,5 +483,83 @@ describe('接口五：能力声明与既有链路兼容', () => {
     expect(merged.events[0].stage).toBe('review');
     expect(merged.events[0].reviewId).toBe('rev-1');
     expect(merged.coverage).toEqual({ logic: 1, rule: 2, semantic: 0, ai: 1 });
+  });
+});
+
+describe('结果页数据接缝：来源标识、统计与排序', () => {
+  const kb = makeKb({ probation: ['lct:十九'], wages: ['lct:十九'] });
+
+  it('AI 折叠进本地结论时，两套依据并列但来源层与规则号不被改写', () => {
+    const draft: AiFindingDraft = {
+      clientKey: 'ai-1',
+      title: '试用期约定超过法定上限',
+      ...span('试用期为九个月'),
+      reason: '试用期约定超过法定上限',
+      suggestion: '改为不超过六个月',
+      riskCategory: 'legal_suspect',
+      claimedBasisRefs: ['《劳动合同法》第19条'],
+    };
+    const { findings, report } = mergeAiFindings(LOCAL, [draft], RAW, NO_CALL_PROVIDER, { mode: 'on', kb });
+    expect(report.aiFoldedIntoLocal).toBe(1);
+    expect(report.aiAccepted).toBe(0);
+    const carrier = findings.find((f) => f.id === 'L1')!;
+    expect(carrier.source).toBe('rule');
+    expect(carrier.ruleId).toBe('R-EMP-008');
+    expect(carrier.basisRefs).toContain('《劳动合同法》第19条');
+    expect(carrier.basisRefs).toContain('中华人民共和国劳动合同法第十九条');
+  });
+
+  it('需人工复核的 AI 结论单独计数，界面才能区分模型的确信程度', () => {
+    const { report } = mergeAiFindings(
+      LOCAL,
+      [
+        { decision: 'needs_review', reason: '付款节奏可能不利', suggestion: '核对' },
+        { decision: 'needs_review', reason: '送达地址缺失', suggestion: '补充' },
+        { decision: 'hit', reason: '违约金比例过高', suggestion: '下调', ...span('按日支付合同总价 0.5% 的违约金') },
+      ],
+      RAW,
+      NO_CALL_PROVIDER,
+      { mode: 'on', kb },
+    );
+    expect(report.aiAccepted).toBe(3);
+    expect(report.aiNeedsReview).toBe(2);
+  });
+
+  it('AI 结论自带标题，页面不会退化成「AI:ai-2」这种读者看不懂的编号', () => {
+    const { findings } = mergeAiFindings(LOCAL, [{ clientKey: 'ai-7', title: '质保期短于行业标准', reason: '质保期仅 3 个月', suggestion: '延长质保期' }], RAW, NO_CALL_PROVIDER, { mode: 'on', kb });
+    const added = findings.find((f) => f.source === 'ai')!;
+    expect(added.title).toBe('质保期短于行业标准');
+    expect(added.ruleId).toBe('AI:ai-7');
+  });
+
+  it('本地结论补齐来源层，页面只处理一种列表类型', () => {
+    const list = asIntegrated(LOCAL);
+    expect(list.every((f) => f.source !== undefined)).toBe(true);
+    expect(asIntegrated([{ ...LOCAL[0], source: 'semantic' }])[0].source).toBe('semantic');
+  });
+
+  it('排序先按结论再按风险等级，同级同层本地优先于 AI', () => {
+    const aiHigh: IntegratedFinding = { id: 'A1', ruleId: 'AI:ai-1', decision: 'hit', severity: 'high', reason: 'r', suggestion: 's', source: 'ai' };
+    const aiLow: IntegratedFinding = { id: 'A2', ruleId: 'AI:ai-2', decision: 'needs_review', severity: 'low', reason: 'r', suggestion: 's', source: 'ai' };
+    const localMedium: IntegratedFinding = { id: 'L9', ruleId: 'R-9', decision: 'hit', severity: 'medium', reason: 'r', suggestion: 's', source: 'rule' };
+    const pass: IntegratedFinding = { id: 'P1', ruleId: 'R-8', decision: 'pass', reason: 'r', suggestion: 's', source: 'rule' };
+    expect([pass, aiLow, localMedium, aiHigh].sort(compareFindings).map((f) => f.id)).toEqual(['A1', 'L9', 'A2', 'P1']);
+  });
+
+  it('模型名随响应进入 aiLabel 与审计事件，记录的是实际调用的模型', async () => {
+    const outcome = outcomeStub();
+    const provider = stubProvider(() => ({ status: 'ok', findings: [{ reason: 'AI 补充', suggestion: '核对' }], model: 'third-party-model-x' }));
+    const merged = await integrateReview(outcome, RAW, { mode: 'on', provider, kb });
+    expect(merged.aiLabel).toContain('third-party-model-x');
+    expect(merged.events[0].meta?.aiLabel).toContain('third-party-model-x');
+    expect(merged.aiSummary).toBeUndefined();
+  });
+
+  it('模型概括只在有内容时透出，界面据此标注为模型生成而非结论', async () => {
+    const outcome = outcomeStub();
+    const provider = stubProvider(() => ({ status: 'ok', findings: [{ reason: 'AI 补充', suggestion: '核对' }], summary: '整体风险可控，重点关注付款节奏' }));
+    const merged = await integrateReview(outcome, RAW, { mode: 'on', provider, kb });
+    expect(merged.aiSummary).toBe('整体风险可控，重点关注付款节奏');
+    expect(merged.findings).toHaveLength(LOCAL.length + 1);
   });
 });

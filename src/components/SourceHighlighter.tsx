@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
-import type { Finding } from '../types/contract';
-import { buildHighlightPlan, markTone } from './highlight';
+import { buildHighlightPlan, markTone, type LocatableFinding } from './highlight';
 
 interface Props {
   /** 审查时的原始合同文本，不得改写，偏移全部相对它计算。 */
   rawText: string;
-  findings: Finding[];
+  findings: readonly LocatableFinding[];
   selectedId: string | null;
   onSelect: (id: string) => void;
 }

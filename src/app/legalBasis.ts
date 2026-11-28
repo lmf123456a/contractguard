@@ -52,6 +52,12 @@ export function toCnArticleNumber(value: number): string {
 }
 
 const REF_RE = /^《([^》\n]+)》第([0-9]{1,3}|[零〇一二三四五六七八九十百千]{1,8})条/;
+/**
+ * 无书名号形态：`partitionClaimedBasis` 核验通过后写回的规范全称就是
+ * 「中华人民共和国劳动合同法第二十条」。少这一条分支，已核验的依据再解析一次会掉成「无法解析」，
+ * 卡片于是给不出官方链接——同一个字符串在本模块内进出必须保持可核验。
+ */
+const LOOSE_REF_RE = /^《?([^》\n]+?)》?(第[零〇一二三四五六七八九十百千0-9]{1,8}条)/;
 
 export interface ParsedBasisRef {
   /** 书名号内的法律简称。 */
@@ -62,7 +68,8 @@ export interface ParsedBasisRef {
 
 /** 解析条文线索；解析失败返回 null，交由调用方标为待核对，不做猜测。 */
 export function parseBasisRef(ref: string): ParsedBasisRef | null {
-  const hit = REF_RE.exec(ref.trim());
+  const text = ref.trim();
+  const hit = REF_RE.exec(text) ?? LOOSE_REF_RE.exec(text);
   if (!hit) return null;
   const raw = hit[2];
   if (/^[0-9]+$/.test(raw)) {
