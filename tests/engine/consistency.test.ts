@@ -157,24 +157,48 @@ describe('具名附件引用同样计入附件核对', () => {
 第六条 附件约定
 附件《质保卡》约定：本合同项下设备质保期为 6 个月，自交付之日起计算。`;
 
-  it('「附件《质保卡》约定」不再报成未识别到附件引用', () => {
+  it('「附件《质保卡》约定」不再报成未识别到附件引用，且与正文质保期冲突被抓出', () => {
     const { result } = runReview({ rawText: NAMED, partySide: 'buyer' });
-    const att = result.findings.find((f) => f.ruleId === 'R-ATT-012')!;
-    expect(att.reason).not.toContain('未识别到任何附件引用');
-    expect(att.reason).toContain('质保卡');
+    const att = result.findings.filter((f) => f.ruleId === 'R-ATT-012');
+    const manifest = att.find((f) => f.reason.includes('附件清单'))!;
+    expect(manifest.reason).not.toContain('未识别到任何附件引用');
     // 具名附件没有清单段落时只能说「无法确认是否随合同签署」，不得断言附件不存在
-    expect(att.decision).toBe('needs_review');
-    expect(att.suggestion).toContain('附件清单');
+    expect(manifest.decision).toBe('needs_review');
+    expect(manifest.suggestion).toContain('附件清单');
+    // P0-1①：正文质保期 12 个月 vs 具名附件约定 6 个月 = 实质口径冲突
+    const conflict = att.find((f) => f.reason.includes('质保期限口径冲突'))!;
+    expect(conflict.decision).toBe('hit');
+    expect(conflict.severity).toBe('high');
+    expect(conflict.reason).toContain('质保卡');
+    expect(result.findings.filter((f) => f.ruleId === 'R-ATT-012' && f.decision === 'hit')).toHaveLength(1);
   });
 
-  it('附件在清单中同名出现时按一致处理', () => {
+  it('附件在清单中同名出现时按一致处理（清单 pass 与质保冲突并存）', () => {
     const withManifest = `${NAMED}
 
 第七条 附件清单
 附件《质保卡》（2026 年 3 月版）`;
     const { result } = runReview({ rawText: withManifest, partySide: 'buyer' });
-    const att = result.findings.find((f) => f.ruleId === 'R-ATT-012')!;
-    expect(att.decision).toBe('pass');
-    expect(att.reason).toContain('均出现在附件清单');
+    const att = result.findings.filter((f) => f.ruleId === 'R-ATT-012');
+    const manifest = att.find((f) => f.reason.includes('均出现在附件清单'))!;
+    expect(manifest.decision).toBe('pass');
+    // 清单一致不代表内容一致：质保期冲突仍应独立成立
+    expect(att.some((f) => f.decision === 'hit' && f.reason.includes('质保期限口径冲突'))).toBe(true);
+  });
+
+  it('正反例：附件质保期与正文一致时不报冲突；附件未写期限数值时也不报', () => {
+    const aligned = `${CONTRACT}
+
+第六条 附件约定
+附件《质保卡》约定：本合同项下设备质保期为 12 个月，自交付之日起计算。`;
+    const r1 = runReview({ rawText: aligned, partySide: 'buyer' });
+    expect(r1.result.findings.filter((f) => f.ruleId === 'R-ATT-012' && f.reason.includes('口径冲突'))).toHaveLength(0);
+
+    const noValue = `${CONTRACT}
+
+第六条 附件约定
+附件《质保卡》约定：质保细则以厂家服务政策执行。`;
+    const r2 = runReview({ rawText: noValue, partySide: 'buyer' });
+    expect(r2.result.findings.filter((f) => f.ruleId === 'R-ATT-012' && f.reason.includes('口径冲突'))).toHaveLength(0);
   });
 });
