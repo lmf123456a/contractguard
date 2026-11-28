@@ -223,6 +223,11 @@ export function createProxyProvider(options: ProxyProviderOptions = {}): AiRevie
       }
       const result = await readResult(response);
       if (!result) {
+        // 代理自身的 5xx 且响应体不是约定结构，几乎都是服务没起来或上游不可达：
+        // 说「服务不可用」比「返回不符合约定」更贴近用户能采取的处置。
+        if ([500, 502, 503, 504].includes(response.status)) {
+          return { status: 'failed', message: `AI 审查服务不可用（HTTP ${response.status}），请确认代理服务已启动` };
+        }
         return {
           status: response.status === 401 || response.status === 403 ? 'failed' : 'invalid',
           message:

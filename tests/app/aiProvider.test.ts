@@ -262,10 +262,12 @@ describe('浏览器侧代理调用', () => {
     expect(merged.findings.filter((f) => f.source !== 'ai').length).toBe(outcome.result.findings.length);
   });
 
-  it('HTTP 401/403/429 与非法响应体分别给出可读中文，不透传上游响应内容', async () => {    const cases: Array<{ status: number; body: unknown; want: string }> = [
+  it('HTTP 401/403/429 与非法响应体分别给出可读中文，不透传上游响应内容', async () => {
+    const cases: Array<{ status: number; body: unknown; want: string }> = [
       { status: 401, body: { detail: 'token missing' }, want: '访问令牌缺失或无效' },
       { status: 429, body: { detail: 'quota' }, want: '额度限制' },
-      { status: 500, body: { stack: 'SECRET_INTERNAL' }, want: '不符合约定的响应' },
+      { status: 400, body: { stack: 'nope' }, want: '不符合约定的响应' },
+      { status: 500, body: { stack: 'SECRET_INTERNAL' }, want: 'AI 审查服务不可用' },
     ];
     for (const c of cases) {
       const provider = createProxyProvider({ fetchImpl: async () => jsonResponse(c.body, { status: c.status }) });
@@ -291,9 +293,15 @@ describe('浏览器侧代理调用', () => {
   });
 
   it('响应不是对象或没有 findings 时按结构非法处理', async () => {
-    const provider = createProxyProvider({ fetchImpl: async () => new Response('<html>gateway error</html>', { status: 502 }) });
+    const provider = createProxyProvider({ fetchImpl: async () => new Response('<html>bad request body</html>', { status: 400 }) });
     const out = await provider.review(request());
     expect('status' in out && out.status !== 'ok' ? (out as { status: string }).status : 'ok').toBe('invalid');
+  });
+
+  it('网关类 5xx 报「调用失败」而不是「模型返回结构非法」：两者的处置方式不同', async () => {
+    const provider = createProxyProvider({ fetchImpl: async () => new Response('<html>gateway error</html>', { status: 502 }) });
+    const out = await provider.review(request());
+    expect('status' in out && out.status !== 'ok' ? (out as { status: string }).status : 'ok').toBe('failed');
   });
 });
 
@@ -366,5 +374,27 @@ describe('端点配置：未接入时不得假装可用', () => {
     expect(provider.label).toBe(AI_PROVIDER_LABEL);
     expect(provider.maxInputChars).toBe(AI_REVIEW_MAX_INPUT_CHARS);
     expect(provider.waitMs).toBe(AI_PROXY_TIMEOUT_MS);
+  });
+});
+
+describe('代理服务自身不可达时的降级口径', () => {
+  it('开发代理未启动时的 500 纯文本按「服务不可用」报告，而不是冒充「模型返回结构非法」', async () => {
+    const provider = createProxyProvider({
+      fetchImpl: (async () => new Response('[vite] http proxy error: ECONNREFUSED', { status: 500 })) as unknown as typeof fetch,
+    });
+    const out = await provider.review(request());
+    expect(out.status).toBe('failed');
+    expect((out as { message: string }).message).toContain('AI 审查服务不可用');
+    // 结构化错误绝不能落进 findings，否则界面会显示「AI 增强已完成，新增 0 条」
+    expect((out as { findings?: unknown[] }).findings).toBeUndefined();
+  });
+
+  it('代理回 502 但带结构化错误体时，按服务端错误码映射为超时', async () => {
+    const provider = createProxyProvider({
+      fetchImpl: (async () =>
+        jsonResponse({ status: 'error', findings: [], summary: null, warnings: [], error: { code: 'timeout', message: 'LLM 调用超时' }, model: null, usage: null, durationMs: 5000 }, { status: 502 })) as unknown as typeof fetch,
+    });
+    const out = await provider.review(request());
+    expect(out.status).toBe('timeout');
   });
 });

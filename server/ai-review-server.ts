@@ -183,8 +183,8 @@ function readBody(req: IncomingMessage): Promise<string> {
         overflow = true;
         chunks.length = 0;
         if (size > MAX_BODY_BYTES * 4) {
-          reject(Object.assign(new Error('请求体持续超过上限，已断开连接'), { statusCode: 413 }));
-          req.destroy();
+          // 只拒绝、不抢先 destroy：否则 413 还没写出去连接就断了，客户端拿到的是连接重置。
+          reject(Object.assign(new Error('请求体持续超过上限'), { statusCode: 413 }));
         }
         return;
       }
@@ -290,7 +290,9 @@ export function createReviewServer(options: ServerOptions) {
         })
         .catch((e: unknown) => {
           const status = typeof e === 'object' && e !== null && 'statusCode' in e ? (e as { statusCode: number }).statusCode : 500;
-          sendJson(res, status, errorBody(status === 413 ? 'invalid_request' : 'network', e instanceof Error ? e.message : String(e)), headers);
+          // 超限上行可能还在继续，响应写完就断开，不陪客户端无限收包
+          if (status === 413) res.once('finish', () => req.destroy());
+          sendJson(res, status, errorBody(status === 413 ? 'text_too_long' : 'network', e instanceof Error ? e.message : String(e)), headers);
           log(status);
         });
       return;

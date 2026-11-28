@@ -154,6 +154,18 @@ describe('鉴权、限流与包体上限', () => {
     });
   });
 
+  it('上行完全不听提示（超过上限 4 倍）也要拿到 413 而不是连接重置，服务随后仍可用', async () => {
+    await withServer(stubOptions(), async (url) => {
+      const res = await fetch(`${url}/api/ai-review`, { method: 'POST', body: 'x'.repeat(4_194_304 + 1024) });
+      expect(res.status).toBe(413);
+      const payload = (await res.json()) as { status: string; error: { code: string } };
+      expect(payload.error.code).toBe('text_too_long');
+
+      const ok = await fetch(`${url}/api/ai-review`, { method: 'POST', body });
+      expect(ok.status).toBe(200);
+    });
+  });
+
   it('健康检查不读盘也不泄露密钥，未知路径统一 404', async () => {
     await withServer(stubOptions({ accessToken: 'site-token' }), async (url) => {
       const health = await fetch(`${url}/api/health`);
