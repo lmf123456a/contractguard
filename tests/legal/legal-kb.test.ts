@@ -14,14 +14,19 @@ import {
 const OFFICIAL_HOSTS = ['flk.npc.gov.cn', 'gov.cn', 'court.gov.cn', 'npc.gov.cn'];
 
 describe('法律知识库数据核验', () => {
-  it('收录 10 部法律法规与司法解释，元信息完整', () => {
-    expect(Object.keys(legalLaws)).toHaveLength(10);
-    for (const law of Object.values(legalLaws)) {
+  it('收录 B 的 10 部法源与并入的 3 部司法解释，元信息完整', () => {
+    expect(Object.keys(legalLaws).sort()).toEqual(['arb', 'cgi', 'jd1', 'jd2', 'lctl', 'lct', 'll', 'mfd', 'sci', 'sil', 'smep', 'wir', 'lmarb'].sort());
+    for (const [id, law] of Object.entries(legalLaws)) {
       expect(law.name).toBeTruthy();
       expect(law.issuer).toBeTruthy();
       expect(law.sxrq).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(law.status).toContain('现行有效');
-      expect(law.src).toMatch(/^https:\/\//);
+      // 合并后允许登记「部分失效」的法源，但必须带 statusNote 说清是哪条废止、其余条文仍现行有效。
+      if (law.status.includes('现行有效')) expect(law.status, id).toMatch(/^现行有效(\(\d{4}(修正|修订)\))?$/);
+      else {
+        expect(law.status, id).toBe('部分失效');
+        expect(law.statusNote, id).toContain('废止');
+      }
+      expect(law.src, id).toMatch(/^https:\/\//);
     }
   });
 
@@ -32,7 +37,11 @@ describe('法律知识库数据核验', () => {
       const url = new URL(a.sourceUrl);
       expect(OFFICIAL_HOSTS.some((h) => url.hostname === h || url.hostname.endsWith('.' + h)), a.id).toBe(true);
       expect(a.verifiedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(a.status).toContain('现行有效');
+      // 效力状态逐条如实登记：被明令废止的条文标「部分失效」并带依据，不允许冒充现行有效（界面据此不给链接）。
+      if (!a.status.includes('现行有效')) {
+        expect(a.status, a.id).toMatch(/^部分失效（.+自\d{4}-\d{2}-\d{2}废止）$/);
+        expect(a.statusBasis, a.id).toBeTruthy();
+      }
       expect(legalLaws[a.lawId], `law ${a.lawId}`).toBeDefined();
       expect(a.lawName).toBe(legalLaws[a.lawId].name);
     }

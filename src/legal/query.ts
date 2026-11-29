@@ -17,6 +17,14 @@ export interface LegalLawMeta {
   doc: string;
   flk: string | null;
   src: string;
+  /** 合并库追加的可选元信息（scripts/merge-legal-kb.mjs 写入）：来源库、存证快照与逐条效力说明。 */
+  origin?: 'b-core' | 'c-kb';
+  kbId?: string;
+  category?: string;
+  statusNote?: string;
+  sha256?: string;
+  snapshot?: string;
+  amendments?: { date: string; document: string; effectiveDate: string }[];
 }
 
 export interface LegalArticle {
@@ -30,6 +38,12 @@ export interface LegalArticle {
   sourceUrl: string;
   verifyUrl: string;
   verifiedAt: string;
+  /** 合并库追加的可选元信息：`c-kb` 记录带存证快照路径与 sha256，被废止的条文带效力依据。 */
+  origin?: 'b-core' | 'c-kb';
+  statusBasis?: string;
+  statusNote?: string;
+  sha256?: string;
+  snapshot?: string;
 }
 
 export interface LegalRiskEntry {

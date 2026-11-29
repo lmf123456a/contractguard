@@ -47,11 +47,25 @@ export function toCnArticleNumber(value: number): string {
   const hundreds = Math.floor(value / 100);
   const rest = value % 100;
   if (rest === 0) return CN_DIGITS[hundreds] + '百';
-  // 中文序号百位后不足十位要补「零」：108 → 一百零八
-  return CN_DIGITS[hundreds] + '百' + (rest < 10 ? '零' + CN_DIGITS[rest] : under100(rest));
+  if (rest < 10) {
+    // 中文序号百位后不足十位要补「零」：108 → 一百零八
+    return CN_DIGITS[hundreds] + '百零' + CN_DIGITS[rest];
+  }
+  if (rest < 20) {
+    // 百位后的 10–19 保留「一十」：510 → 五百一十。法律文本的官方书写与两套知识库（B 97 条 / C 740 条）
+    // 全部如此；省略「一」会让这类条文在 resolveBasisRef 的精确匹配中查不到，被误标「库中未收录」。
+    return CN_DIGITS[hundreds] + '百一十' + (rest === 10 ? '' : CN_DIGITS[rest - 10]);
+  }
+  return CN_DIGITS[hundreds] + '百' + under100(rest);
 }
 
 const REF_RE = /^《([^》\n]+)》第([0-9]{1,3}|[零〇一二三四五六七八九十百千]{1,8})条/;
+/**
+ * 法名本身带书名号的司法解释（「最高人民法院关于适用《中华人民共和国民法典》合同编通则若干问题的解释」）。
+ * `REF_RE` 的字符类遇到第一个 》 就终止，这类全称永远解析不出来，接入 C 库后 69 条条文会全部落到「无法解析」；
+ * 这里只允许成对的内层书名号，遇到未配对的 》 仍然立即终止，不会把两条引用吞成一个法名。
+ */
+const NESTED_REF_RE = /^《((?:[^》\n]|《[^》\n]*》)+)》第([0-9]{1,3}|[零〇一二三四五六七八九十百千]{1,8})条/;
 /**
  * 无书名号形态：`partitionClaimedBasis` 核验通过后写回的规范全称就是
  * 「中华人民共和国劳动合同法第二十条」。少这一条分支，已核验的依据再解析一次会掉成「无法解析」，
@@ -69,7 +83,7 @@ export interface ParsedBasisRef {
 /** 解析条文线索；解析失败返回 null，交由调用方标为待核对，不做猜测。 */
 export function parseBasisRef(ref: string): ParsedBasisRef | null {
   const text = ref.trim();
-  const hit = REF_RE.exec(text) ?? LOOSE_REF_RE.exec(text);
+  const hit = REF_RE.exec(text) ?? NESTED_REF_RE.exec(text) ?? LOOSE_REF_RE.exec(text);
   if (!hit) return null;
   const raw = hit[2];
   if (/^[0-9]+$/.test(raw)) {
