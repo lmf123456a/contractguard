@@ -50,6 +50,9 @@ const TERM_MONTHS_RE = /(?:劳动合同|聘用合同|合同|协议)期限[^。�
 const TERM_RANGE_RE =
   /(?:期限|有效|履行)[^。；;\r\n]{0,10}?自\s*([0-9]{4})\s*年\s*([0-9]{1,2})\s*月[^。；;\r\n]{0,20}?(?:至|到)\s*([0-9]{4})\s*年\s*([0-9]{1,2})\s*月/g;
 const TERM_OPEN_ENDED_RE = /无固定期限|不限期|长期有效/;
+// 第19条末句把「以完成一定工作任务为期限」与「期限不满三个月」并列列为不得约定试用期的情形，
+// 这类合同常常同时写出任务截止日期，会被下面的起止日期算成几个月，所以期限类型必须优先于数字判定。
+const TERM_TASK_BASED_RE = /以完成一定工作任务为期限|以完成[^。；;\r\n]{0,12}任务为期限|工作任务为期限/;
 // 「本合同为固定期限三年」把「固定期限」写在数字之前，上面的写法匹配不到
 const FIXED_TERM_YEARS_RE = /(?<!无)固定期限[^。；;\r\n]{0,8}?([0-9]{1,2}|[一二两三四五六七八九十]{1,3})\s*(?:个)?年/g;
 const FIXED_TERM_MONTHS_RE = /(?<!无)固定期限[^。；;\r\n]{0,8}?([0-9]{1,3}|[一二两三四五六七八九十]{1,3})\s*(?:个)?月/g;
@@ -72,13 +75,24 @@ const OVERTIME_RATE_RE = /(休息日|法定休假日|法定节假日|节假日|�
 /** 《劳动法》第44条按情形分档的加班报酬倍率下限（%）；未列明的情形按平日 150% 处理。 */
 const RATE_FLOOR: Record<string, number> = { 休息日: 200, 法定休假日: 300, 法定节假日: 300, 节假日: 300, 工作日: 150 };
 
-/** 劳动合同法第19条的试用期上限矩阵（按合同期限分档）。 */
-function probationCeiling(termMonths: number | null): { ceiling: number | null; note: string } {
-  if (termMonths === null) return { ceiling: null, note: '合同期限未识别，无法确定试用期上限档位' };
-  if (termMonths < 2) return { ceiling: null, note: '以完成一定工作任务为期限或期限不满二个月的，依法不得约定试用期' };
-  if (termMonths < 12) return { ceiling: 1, note: '合同期限三个月以上不满一年，试用期上限一个月' };
-  if (termMonths < 36) return { ceiling: 2, note: '合同期限一年以上不满三年，试用期上限二个月' };
-  return { ceiling: 6, note: '三年以上固定期限或无固定期限，试用期上限六个月' };
+/**
+ * 《劳动合同法》第19条的试用期档位。三种状态必须分开：
+ * `unknown` 是数据缺失（只能转人工复核），`prohibited` 是法律明确禁止约定试用期（属于命中，
+ * 不能因为「没有上限可比」而降级成 needs_review，更不能算通过），`bounded` 才做数值比对。
+ * 禁止档的法定界限是**不满三个月**（第19条末句），不是不满二个月。
+ */
+type ProbationTier =
+  | { mode: 'unknown'; note: string }
+  | { mode: 'prohibited'; note: string }
+  | { mode: 'bounded'; ceiling: number; note: string };
+
+function probationCeiling(term: { months: number | null; taskBased: boolean }): ProbationTier {
+  if (term.taskBased) return { mode: 'prohibited', note: '合同为以完成一定工作任务为期限' };
+  if (term.months === null) return { mode: 'unknown', note: '合同期限未识别，无法确定试用期上限档位' };
+  if (term.months < 3) return { mode: 'prohibited', note: `合同期限 ${term.months} 个月不满三个月` };
+  if (term.months < 12) return { mode: 'bounded', ceiling: 1, note: '合同期限三个月以上不满一年，试用期上限一个月' };
+  if (term.months < 36) return { mode: 'bounded', ceiling: 2, note: '合同期限一年以上不满三年，试用期上限二个月' };
+  return { mode: 'bounded', ceiling: 6, note: '三年以上固定期限或无固定期限，试用期上限六个月' };
 }
 
 function draftOf(rule: Rule, section: Section, hit: { quote: string; start: number; end: number }, extra: Omit<DraftFinding, 'ruleId' | 'clauseId' | 'quote' | 'start' | 'end'>): DraftFinding {
@@ -118,12 +132,13 @@ export function evaluateStatuteCeiling(rule: Rule, clauses: Clause[], rawText: s
     const termSection = locateSections(sections, /期限/, /劳动合同|合同期限|聘用/).map((s) => s.section);
     // 期限档位按「本段自己的写法优先，其次全文期限条款」解析：
     // 一份合同里同时出现多种期限／试用期约定时，共用一个档位会把第二档算错。
-    const resolveTermMonths = (section: Section): number | null => {
+    const resolveTerm = (section: Section): { months: number | null; taskBased: boolean } => {
       for (const candidate of [section, ...termSection]) {
+        if (TERM_TASK_BASED_RE.test(candidate.text)) return { months: null, taskBased: true };
         const years = firstMatch(candidate, TERM_YEARS_RE) ?? firstMatch(candidate, FIXED_TERM_YEARS_RE);
-        if (years) return years.value * 12;
+        if (years) return { months: years.value * 12, taskBased: false };
         const months = firstMatch(candidate, TERM_MONTHS_RE) ?? firstMatch(candidate, FIXED_TERM_MONTHS_RE);
-        if (months) return months.value;
+        if (months) return { months: months.value, taskBased: false };
         TERM_RANGE_RE.lastIndex = 0;
         const range = TERM_RANGE_RE.exec(candidate.text);
         if (range) {
@@ -133,32 +148,46 @@ export function evaluateStatuteCeiling(rule: Rule, clauses: Clause[], rawText: s
           const m2 = Number(range[4]);
           if ([y1, m1, y2, m2].every(Number.isFinite) && m1 >= 1 && m1 <= 12 && m2 >= 1 && m2 <= 12) {
             const span = (y2 - y1) * 12 + (m2 - m1);
-            if (span > 0) return span;
+            if (span > 0) return { months: span, taskBased: false };
           }
           continue;
         }
-        if (TERM_OPEN_ENDED_RE.test(candidate.text)) return 36; // 无固定期限按最高档（六个月上限）处理，见第19条
+        if (TERM_OPEN_ENDED_RE.test(candidate.text)) return { months: 36, taskBased: false }; // 无固定期限按最高档（六个月上限）处理，见第19条
       }
-      return null;
+      return { months: null, taskBased: false };
     };
-    const termMonths = resolveTermMonths(located[0]);
+    const termHere = resolveTerm(located[0]);
     for (const section of located) {
       const hit = firstMatch(section, PROBATION_RE);
       if (!hit) continue;
-      const { ceiling: ceilingHere, note: noteHere } = probationCeiling(section === located[0] ? termMonths : resolveTermMonths(section));
-      if (ceilingHere === null) {
+      const tier = probationCeiling(section === located[0] ? termHere : resolveTerm(section));
+      if (tier.mode === 'prohibited') {
+        drafts.push(
+          draftOf(rule, section, hit, {
+            decision: 'hit',
+            severity: 'high',
+            riskCategory: 'legal_suspect',
+            reason: `${tier.note}，依法不得约定试用期，但条款约定「${hit.quote}」。涉嫌约定了法律禁止的试用期。`,
+            suggestion: '建议删除试用期表述，改为约定到岗培训与转正考核条件；确需约定试用期的，先把合同期限改为三个月以上的固定期限。',
+            basisRefs: ['《劳动合同法》第19条'],
+          }),
+        );
+        continue;
+      }
+      if (tier.mode === 'unknown') {
         drafts.push(
           draftOf(rule, section, hit, {
             decision: 'needs_review',
             severity: rule.severity,
             riskCategory: 'legal_suspect',
-            reason: `试用期约定为 ${hit.value} 个月，但${noteHere}，无法完成上限比对。`,
+            reason: `试用期约定为 ${hit.value} 个月，但${tier.note}，无法完成上限比对。`,
             suggestion: '请先补齐合同期限的明确写法（起止日期或期限类型），再核对试用期是否超限。',
             basisRefs: ['《劳动合同法》第19条'],
           }),
         );
         continue;
       }
+      const { ceiling: ceilingHere, note: noteHere } = tier;
       if (hit.value > ceilingHere) {
         drafts.push(
           draftOf(rule, section, hit, {

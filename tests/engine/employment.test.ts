@@ -276,6 +276,75 @@ describe('试用期长度检查', () => {
   });
 });
 
+describe('第19条试用期档位：期限未知与依法不得约定试用期是两种状态', () => {
+  /** 期限类型、合同期限与试用期写在同一条款里，档位取本合同自己的写法。 */
+  const term = (months: number, probation: number) =>
+    `第一条 合同期限与试用期\n本合同为固定期限劳动合同，期限 ${months} 个月，试用期 ${probation} 个月。`;
+
+  it('期限不满三个月属依法不得约定试用期：判命中，不得降级为通过或「无法比对」', () => {
+    for (const months of [1, 2]) {
+      const f = find(term(months, 1), 'R-EMP-008');
+      expect(f.decision, `期限 ${months} 个月`).toBe('hit');
+      expect(f.severity, `期限 ${months} 个月`).toBe('high');
+      expect(f.reason, `期限 ${months} 个月`).toContain(`合同期限 ${months} 个月不满三个月`);
+      expect(f.reason, `期限 ${months} 个月`).toContain('依法不得约定试用期');
+      expect(f.basisRefs, `期限 ${months} 个月`).toEqual(['《劳动合同法》第19条']);
+    }
+  });
+
+  it('法定界限是三个月而非二个月：三个月起才进入可比较档位', () => {
+    const three = find(term(3, 1), 'R-EMP-008');
+    expect(three.decision).toBe('pass');
+    expect(three.reason).toContain('三个月以上不满一年，试用期上限一个月');
+    expect(three.reason).not.toContain('不得约定试用期');
+    expect(find(term(3, 2), 'R-EMP-008').decision).toBe('hit');
+  });
+
+  it('档位边界按「以上含本数」跳档：3/11 一个月、12/35 二个月、36 六个月', () => {
+    const tiers: Array<[number, number, string]> = [
+      [3, 1, '三个月以上不满一年'],
+      [11, 1, '三个月以上不满一年'],
+      [12, 2, '一年以上不满三年'],
+      [35, 2, '一年以上不满三年'],
+      [36, 6, '三年以上固定期限或无固定期限'],
+    ];
+    for (const [months, ceiling, label] of tiers) {
+      const atCeiling = find(term(months, ceiling), 'R-EMP-008');
+      expect(atCeiling.decision, `${months} 个月 / 试用期 ${ceiling}`).toBe('pass');
+      expect(atCeiling.reason, `${months} 个月`).toContain(label);
+      expect(atCeiling.reason, `${months} 个月`).toContain(`上限 ${ceiling} 个月`);
+      const oneOver = find(term(months, ceiling + 1), 'R-EMP-008');
+      expect(oneOver.decision, `${months} 个月 / 试用期 ${ceiling + 1}`).toBe('hit');
+      expect(oneOver.reason, `${months} 个月`).toContain('涉嫌超出法定上限');
+    }
+  });
+
+  it('以完成一定工作任务为期限的合同不得约定试用期，即便同句写了起止写法', () => {
+    const text = `第一条 合同期限与试用期
+本合同为以完成一定工作任务为期限的劳动合同，自 2026 年 3 月 1 日起至本项目整线验收之日止，试用期 1 个月。`;
+    const f = find(text, 'R-EMP-008');
+    expect(f.decision).toBe('hit');
+    expect(f.reason).toContain('以完成一定工作任务为期限');
+    expect(f.reason).toContain('依法不得约定试用期');
+    expect(f.quote).toBe('试用期 1 个月');
+  });
+
+  it('合同期限没写时只报「未识别」，不冒充不得约定试用期也不给通过', () => {
+    const f = find(`第一条 试用期\n试用期 2 个月，自入职之日起算。`, 'R-EMP-008');
+    expect(f.decision).toBe('needs_review');
+    expect(f.reason).toContain('合同期限未识别');
+    expect(f.reason).not.toContain('不得约定试用期');
+    expect(f.suggestion).toContain('补齐合同期限');
+  });
+
+  it('禁止档与档位命中都保留可回查的原文偏移', () => {
+    for (const text of [term(2, 1), term(6, 2), term(24, 3)]) {
+      const f = find(text, 'R-EMP-008');
+      expect(f.quote).toBe(text.slice(f.start, f.end));
+    }
+  });
+});
+
 describe('对劳动者约定违约金的检查', () => {
   it('无服务期与竞业语境的对劳动者违约金命中', () => {
     const f = find(`第一条 违约责任
