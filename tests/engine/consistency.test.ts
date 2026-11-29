@@ -40,35 +40,59 @@ describe('引擎输出与审计事件一致', () => {
     expect(loaded?.meta?.enabledRules).toBe(rulePack.rules.filter((r) => r.enabled).length);
   });
 
-  it('每条启用规则都有产出，且结果里没有未知 ruleId', () => {
+  it('除数据核对外的每条启用规则都有产出，且结果里没有未知 ruleId', () => {
     const { result, rulePack } = runReview({ rawText: CONTRACT, partySide: 'buyer' });
     const enabled = new Set(rulePack.rules.filter((r) => r.enabled).map((r) => r.id));
-    expect(new Set(result.findings.map((f) => f.ruleId))).toEqual(enabled);
+    const answered = new Set(result.findings.map((f) => f.ruleId));
+    // 金额一致性与日期先后只在合同给出可比数字时才出结论；其余规则每次审查都必须有交代
+    const DATA_DRIVEN = new Set(['amount_consistency', 'date_logic']);
+    for (const rule of rulePack.rules.filter((r) => r.enabled && !DATA_DRIVEN.has(r.kind))) {
+      expect(answered, `${rule.id}（${rule.kind}）没有任何结论`).toContain(rule.id);
+    }
     // 付款规则可以按节点产出多条，因此这里只核对 ruleId 归属，不核对条数
     for (const f of result.findings) expect(enabled.has(f.ruleId)).toBe(true);
   });
 
   it('停用规则后事件计数与结果同步减少', () => {
+    const full = loadDefaultRulePack().rules.length;
     const pack = loadDefaultRulePack();
     pack.rules = pack.rules.map((r) => (r.id === 'R-BRE-004' ? { ...r, enabled: false } : r));
     const { result, events, rulePack } = runReview({ rawText: CONTRACT, partySide: 'buyer', rulePack: pack });
     expect(result.findings.map((f) => f.ruleId)).not.toContain('R-BRE-004');
-    expect(events.find((e) => e.stage === 'rules_loaded')?.meta?.enabledRules).toBe(4);
-    expect(rulePack.rules.filter((r) => r.enabled).length).toBe(4);
+    const enabledCount = rulePack.rules.filter((r) => r.enabled).length;
+    expect(enabledCount).toBe(full - 1);
+    expect(events.find((e) => e.stage === 'rules_loaded')?.meta?.enabledRules).toBe(enabledCount);
   });
 
-  it('report 事件的 hits 与 needsReview 等于实际分布', () => {
+  it('report 事件的三类计数与总数等于实际分布', () => {
     const { result, events } = runReview({ rawText: CONTRACT, partySide: 'buyer' });
     const report = events.find((e) => e.stage === 'report');
     const { hit, needsReview, pass, total } = counts(CONTRACT);
     expect(report?.meta?.hits).toBe(hit);
     expect(report?.meta?.needsReview).toBe(needsReview);
+    expect(report?.meta?.passes).toBe(pass);
+    expect(report?.meta?.total).toBe(total);
     expect(total).toBe(result.findings.length);
-    // 已知缺口：事件里没有 pass 计数，历史页无法用 hits + needsReview 还原全部结论。
-    // 下面两行等到 A 决定是否补 meta.passes 后一并删除或改写。
-    expect(report?.meta?.passes).toBeUndefined();
-    expect(hit + needsReview).toBeLessThan(total);
+    // 历史页只靠事件 meta 就能还原全部结论分布，不需要重新跑一遍引擎
+    expect((report?.meta?.hits as number) + (report?.meta?.needsReview as number) + pass).toBe(total);
     expect(pass).toBeGreaterThan(0);
+  });
+
+  it('review 事件写明执行了多少条规则、三层各产出多少', () => {
+    const { result, events } = runReview({ rawText: CONTRACT, partySide: 'buyer' });
+    const review = events.find((e) => e.stage === 'review');
+    const enabled = loadDefaultRulePack().rules.filter((r) => r.enabled).length;
+    const layers = result.coverage!;
+    expect(review?.meta?.enabledRules).toBe(enabled);
+    expect([review?.meta?.layerLogic, review?.meta?.layerRule, review?.meta?.layerSemantic]).toEqual([
+      layers.logic,
+      layers.rule,
+      layers.semantic,
+    ]);
+    expect(review?.summary).toContain(`执行 ${enabled} 条启用规则`);
+    expect(review?.summary).toContain(`确定性 ${layers.logic} · 规则 ${layers.rule} · 跨条款 ${layers.semantic}`);
+    // 摘要里的分层数字必须来自结果本身，且三层之和等于去重后的结论条数
+    expect(layers.logic + layers.rule + layers.semantic).toBe(result.findings.length);
   });
 
   it('parse 事件的条款数与结果条款表同源', () => {
@@ -124,5 +148,57 @@ describe('结论 severity 口径：pass 无等级、hit 随规则配置', () => 
         expect(f.severity, f.ruleId).toBe(rulePack.rules.find((r) => r.id === f.ruleId)!.severity);
       }
     }
+  });
+});
+
+describe('具名附件引用同样计入附件核对', () => {
+  const NAMED = `${CONTRACT}
+
+第六条 附件约定
+附件《质保卡》约定：本合同项下设备质保期为 6 个月，自交付之日起计算。`;
+
+  it('「附件《质保卡》约定」不再报成未识别到附件引用，且与正文质保期冲突被抓出', () => {
+    const { result } = runReview({ rawText: NAMED, partySide: 'buyer' });
+    const att = result.findings.filter((f) => f.ruleId === 'R-ATT-012');
+    const manifest = att.find((f) => f.reason.includes('附件清单'))!;
+    expect(manifest.reason).not.toContain('未识别到任何附件引用');
+    // 具名附件没有清单段落时只能说「无法确认是否随合同签署」，不得断言附件不存在
+    expect(manifest.decision).toBe('needs_review');
+    expect(manifest.suggestion).toContain('附件清单');
+    // P0-1①：正文质保期 12 个月 vs 具名附件约定 6 个月 = 实质口径冲突
+    const conflict = att.find((f) => f.reason.includes('质保期限口径冲突'))!;
+    expect(conflict.decision).toBe('hit');
+    expect(conflict.severity).toBe('high');
+    expect(conflict.reason).toContain('质保卡');
+    expect(result.findings.filter((f) => f.ruleId === 'R-ATT-012' && f.decision === 'hit')).toHaveLength(1);
+  });
+
+  it('附件在清单中同名出现时按一致处理（清单 pass 与质保冲突并存）', () => {
+    const withManifest = `${NAMED}
+
+第七条 附件清单
+附件《质保卡》（2026 年 3 月版）`;
+    const { result } = runReview({ rawText: withManifest, partySide: 'buyer' });
+    const att = result.findings.filter((f) => f.ruleId === 'R-ATT-012');
+    const manifest = att.find((f) => f.reason.includes('均出现在附件清单'))!;
+    expect(manifest.decision).toBe('pass');
+    // 清单一致不代表内容一致：质保期冲突仍应独立成立
+    expect(att.some((f) => f.decision === 'hit' && f.reason.includes('质保期限口径冲突'))).toBe(true);
+  });
+
+  it('正反例：附件质保期与正文一致时不报冲突；附件未写期限数值时也不报', () => {
+    const aligned = `${CONTRACT}
+
+第六条 附件约定
+附件《质保卡》约定：本合同项下设备质保期为 12 个月，自交付之日起计算。`;
+    const r1 = runReview({ rawText: aligned, partySide: 'buyer' });
+    expect(r1.result.findings.filter((f) => f.ruleId === 'R-ATT-012' && f.reason.includes('口径冲突'))).toHaveLength(0);
+
+    const noValue = `${CONTRACT}
+
+第六条 附件约定
+附件《质保卡》约定：质保细则以厂家服务政策执行。`;
+    const r2 = runReview({ rawText: noValue, partySide: 'buyer' });
+    expect(r2.result.findings.filter((f) => f.ruleId === 'R-ATT-012' && f.reason.includes('口径冲突'))).toHaveLength(0);
   });
 });

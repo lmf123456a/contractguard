@@ -33,3 +33,8 @@ playwright-report/
 *.njsproj
 *.sln
 *.sw?
+
+# Qoder Sites 本地站点描述：记录本机与发布者账号的绑定及发布快照，随每次 prepare/publish 改写
+# 内容不含密钥（详见 docs/final-integration-report.md §12 第 5 条），但属环境数据，不跨机器共享
+*.qoder.site
+

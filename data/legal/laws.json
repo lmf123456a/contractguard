@@ -108,5 +108,62 @@
     "doc": "法释〔2025〕12号",
     "flk": null,
     "src": "https://www.court.gov.cn/fabu/xiangqing/472691.html"
+  },
+  "cgi": {
+    "id": "cgi",
+    "kbId": "contract-general-interpretation",
+    "name": "最高人民法院关于适用《中华人民共和国民法典》合同编通则若干问题的解释",
+    "issuer": "最高人民法院",
+    "gbrq": "2023-12-04",
+    "sxrq": "2023-12-05",
+    "status": "现行有效",
+    "doc": "法释〔2023〕13号",
+    "flk": null,
+    "src": "https://www.court.gov.cn/zixun/xiangqing/419382.html",
+    "origin": "c-kb",
+    "category": "judicial-interpretation",
+    "sha256": "60dd9e30c5eb6e9079cf113efd414fd6cd08827ca175bf62fa2e51f86d80155b",
+    "snapshot": "legal-kb/raw/contract-general-interpretation.html"
+  },
+  "jd1": {
+    "id": "jd1",
+    "kbId": "labor-dispute-interpretation-1",
+    "name": "最高人民法院关于审理劳动争议案件适用法律问题的解释（一）",
+    "issuer": "最高人民法院",
+    "gbrq": "2020-12-29",
+    "sxrq": "2021-01-01",
+    "status": "部分失效",
+    "doc": "法释〔2020〕26号",
+    "flk": null,
+    "src": "https://www.court.gov.cn/fabu/xiangqing/282121.html",
+    "origin": "c-kb",
+    "category": "judicial-interpretation",
+    "statusNote": "第三十二条第一款自2025年9月1日起废止（法释〔2025〕12号第二十一条明令废止）；其余条文现行有效。官方页面仍刊载全文，引用第三十二条时必须注意第一款已废止。",
+    "sha256": "509492403560da7a6a8386c664cd876886046d22cb96590847b7f82d9095c8a1",
+    "snapshot": "legal-kb/raw/labor-dispute-interpretation-1.html"
+  },
+  "sci": {
+    "id": "sci",
+    "kbId": "sales-contract-interpretation",
+    "name": "最高人民法院关于审理买卖合同纠纷案件适用法律问题的解释",
+    "issuer": "最高人民法院",
+    "gbrq": "2012-05-10",
+    "sxrq": "2021-01-01",
+    "status": "现行有效(2020修正)",
+    "doc": "法释〔2012〕8号",
+    "flk": null,
+    "src": "https://cicc.court.gov.cn/html/1/218/62/84/12840.html",
+    "origin": "c-kb",
+    "category": "judicial-interpretation",
+    "statusNote": "现行文本为2020年12月23日修正后版本（33条），修正决定（法释〔2020〕17号）自2021年1月1日起施行。2012年原始文本46条已被取代，仅作版本证据保存。",
+    "amendments": [
+      {
+        "date": "2020-12-23",
+        "document": "法释〔2020〕17号",
+        "effectiveDate": "2021-01-01"
+      }
+    ],
+    "sha256": "d525031bb5d137d6b874b21ede1d94d78a46d6b3360933fbb6f514eb12521461",
+    "snapshot": "legal-kb/raw/sales-contract-interpretation.html"
   }
 }

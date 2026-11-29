@@ -113,8 +113,7 @@ function multiNodeDraft(rule: Rule, limit: number, nodes: PaymentNode[], rawText
   };
 }
 
-function verdictDraft(rule: Rule, limit: number, node: PaymentNode): DraftFinding {
-  const base = {
+function verdictDraft(rule: Rule, limit: number, node: PaymentNode): DraftFinding {  const base = {
     ruleId: rule.id,
     clauseId: node.clause.id,
     quote: node.term.quote,
@@ -138,6 +137,53 @@ function verdictDraft(rule: Rule, limit: number, node: PaymentNode): DraftFindin
   };
 }
 
+/**
+ * 跨条款账期口径冲突。同一份合同里出现两个不同的自然日账期（如第二条「30 日内支付」、
+ * 第六条「最长可延至 180 日」）时，逐条判定会让短的那条拿到「未超过 60 天，无需处理」的通过，
+ * 而真正的风险恰恰是后一条把账期推翻。这里返回冲突结论与被它顶替的通过项所在条款。
+ */
+function crossClauseConflict(
+  rule: Rule,
+  limit: number,
+  groups: Map<string, PaymentNode[]>,
+): { draft: DraftFinding; passClauseIds: Set<string> } | null {
+  const candidates: PaymentNode[] = [];
+  for (const group of groups.values()) {
+    for (const node of group) {
+      if (node.term.datePoint || node.term.unit !== 'calendar_day') continue;
+      candidates.push(node);
+    }
+  }
+  const values = [...new Set(candidates.map((n) => n.term.days))];
+  const clauses = [...new Set(candidates.map((n) => n.clause.id))];
+  if (values.length < 2 || clauses.length < 2) return null;
+
+  // 引用锚在最长账期那一条：偏移仍是该条原文的连续切片，不做跨条款拼接
+  const worst = candidates.reduce((a, b) => (b.term.days > a.term.days ? b : a));
+  const listed = candidates
+    .slice()
+    .sort((a, b) => a.term.start - b.term.start)
+    .map((n) => `${n.clause.id}「${n.term.quote}」按 ${n.term.days} 天计`)
+    .join('；');
+  // 参与冲突的合规条款不再单独出示「无需处理」：它们的通过结论已被冲突项取代
+  const passClauseIds = new Set(candidates.filter((n) => n.term.days <= limit).map((n) => n.clause.id));
+  return {
+    passClauseIds,
+    draft: {
+      ruleId: rule.id,
+      decision: 'needs_review',
+      severity: rule.severity,
+      clauseId: worst.clause.id,
+      quote: worst.term.quote,
+      start: worst.term.start,
+      end: worst.term.end,
+      riskCategory: 'consistency_error',
+      reason: `付款账期在 ${clauses.length} 个条款里有 ${values.length} 个口径（${listed}），内部上限 ${limit} 天无法按单一条款判定：较短那条通过，可能被较长那条直接架空。`,
+      suggestion: '请人工确认最终适用的账期，并把「以何者为准」写进同一条款；若确需分期，分别写明各期节点与起算事件。',
+    },
+  };
+}
+
 export function evaluatePaymentDays(rule: Rule, clauses: Clause[], rawText: string): DraftFinding[] {
   const limit = rule.thresholdDays;
   if (limit === undefined) {
@@ -154,6 +200,8 @@ export function evaluatePaymentDays(rule: Rule, clauses: Clause[], rawText: stri
   const nodes: PaymentNode[] = [];
   for (const clause of clauses.filter((c) => PAYMENT_HINT.test(c.heading + c.text))) {
     for (const term of extractPaymentTerms(rawText, clause)) {
+      // 「不超过 30 日」也可能在说交付或验收期限：上限写法要求同一句确实落在付款语境内
+      if (term.cap && !PAYMENT_HINT.test(sentenceOf(rawText, term))) continue;
       nodes.push({ clause, term, blocker: blockerOf(term, clause, rawText) });
     }
   }
@@ -179,6 +227,8 @@ export function evaluatePaymentDays(rule: Rule, clauses: Clause[], rawText: stri
   }
 
   const drafts: DraftFinding[] = [];
+  const conflict = crossClauseConflict(rule, limit, groups);
+  if (conflict) drafts.push(conflict.draft);
   for (const group of groups.values()) {
     const clean = group.filter((n) => n.blocker === null);
     if (clean.length >= 2) {
@@ -188,6 +238,8 @@ export function evaluatePaymentDays(rule: Rule, clauses: Clause[], rawText: stri
     }
     for (const node of group) {
       if (!node.blocker) {
+        // 该条款自身的账期合规，但另一条把它放宽了：这条通过不再单独出示，避免读者只看到「无需处理」
+        if (conflict?.passClauseIds.has(node.clause.id) && node.term.days <= limit) continue;
         drafts.push(verdictDraft(rule, limit, node));
         continue;
       }

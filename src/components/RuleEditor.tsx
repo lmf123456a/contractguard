@@ -15,7 +15,14 @@ const KIND_LABEL: Record<Rule['kind'], string> = {
   required_clause: '必备条款核查',
   probation_months_max: '试用期上限（月）',
   employee_penalty_flag: '劳动者违约金核查',
+  amount_consistency: '金额与清单一致性（确定性计算）',
+  date_logic: '履行时间逻辑（确定性计算）',
+  clause_balance: '双方责任均衡性',
+  statute_ceiling: '法定上限数值比对',
+  semantic_cross_check: '跨条款关联分析',
 };
+
+const RATIO_KINDS: ReadonlyArray<Rule['kind']> = ['clause_balance', 'statute_ceiling'];
 
 /** 规则编辑器：只改阈值与启停；场景与立场只读，保存必须过 validateRulePack。 */
 export function RuleEditor({ pack, onSaved, readOnly = false }: Props) {
@@ -125,6 +132,28 @@ export function RuleEditor({ pack, onSaved, readOnly = false }: Props) {
                 />
                 个月（模拟企业内部规则，非法律规定）
               </label>
+            )}
+            {RATIO_KINDS.includes(rule.kind) && (
+              <label className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                阈值
+                <input
+                  type="number"
+                  min={0.1}
+                  step={0.1}
+                  disabled={readOnly}
+                  className="w-20 rounded border border-slate-300 px-2 py-1"
+                  value={rule.thresholdRatio ?? ''}
+                  onChange={(e) => patchRule(rule.id, { thresholdRatio: Number(e.target.value) })}
+                />
+                <span className="text-xs text-slate-500">
+                  {rule.kind === 'clause_balance' ? '倍（双方违约金比率差距达到该倍数即提示不对等）' : '比例（如 0.8 表示不低于 80%）'}
+                </span>
+              </label>
+            )}
+            {rule.basisType === 'statute_reference' && rule.statuteRefs && rule.statuteRefs.length > 0 && (
+              <p className="mt-2 text-xs text-slate-500">
+                依据线索（需人工核对现行有效文本，不构成违法认定）：{rule.statuteRefs.join('；')}
+              </p>
             )}
           </li>
         ))}

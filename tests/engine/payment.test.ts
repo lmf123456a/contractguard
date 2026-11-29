@@ -140,10 +140,41 @@ describe('付款期限的口径边界', () => {
     expect(f.quote).toBe(staged.slice(f.start ?? -1, f.end ?? -1));
   });
 
-  it('不同条款各自只有一个期限时不误判为多节点', () => {
+  it('不同条款各自只有一个期限时不套「同条款多节点」措辞，但须披露跨条款口径冲突', () => {
     const { payment } = paymentFindings(splitClauses, 60);
-    expect(payment.map((f) => f.decision)).toEqual(['pass', 'hit']);
-    expect(new Set(payment.map((f) => f.clauseId)).size).toBe(2);
+    // 30 日与 75 日分属两条：短的那条不再单独给「无需处理」的通过
+    expect(payment.map((f) => f.decision).sort()).toEqual(['hit', 'needs_review']);
+    const conflict = payment.find((f) => f.riskCategory === 'consistency_error');
+    expect(conflict?.reason).toContain('个口径');
+    expect(conflict?.reason).not.toContain('自然日节点');
+    // 引用锚在最长账期那条，且仍是原文连续切片
+    expect(conflict?.quote).toBe('75 日内付款');
+    expect(splitClauses.slice(conflict?.start ?? -1, conflict?.end ?? -1)).toBe(conflict?.quote);
+    // 超限命中不被冲突结论顶掉
+    expect(payment.find((f) => f.decision === 'hit')?.reason).toContain('超过内部规则上限 60 天');
+  });
+
+  it('两条账期都不超上限但口径不同时，给复核而不是通过', () => {
+    const twoClean = `第一条 预付款
+甲方于合同生效后 30 日内付款。
+
+第二条 尾款
+甲方于验收合格后 45 日内付款。`;
+    const { payment } = paymentFindings(twoClean, 60);
+    expect(payment.map((f) => f.decision)).toEqual(['needs_review']);
+    expect(payment[0].reason).toContain('30 天');
+    expect(payment[0].reason).toContain('45 天');
+  });
+
+  it('两条账期口径一致时仍然正常通过，不编造冲突', () => {
+    const sameValue = `第一条 预付款
+甲方于合同生效后 45 日内付款。
+
+第二条 尾款
+甲方于验收合格后 45 日内付款。`;
+    const { payment } = paymentFindings(sameValue, 60);
+    expect(payment.every((f) => f.decision === 'pass')).toBe(true);
+    expect(payment.some((f) => f.reason.includes('个口径'))).toBe(false);
   });
 
   it('付款条款引用附件时降级为需人工复核', () => {

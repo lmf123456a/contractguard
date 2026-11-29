@@ -1,0 +1,207 @@
+{
+  "schemaVersion": 1,
+  "retrievedAt": "2026-11-28",
+  "note": "raw/ 内全部文件为 curl 保存的官方网页原始响应字节，未经任何 AI 改写、转录或节选。sha256 为 raw 文件字节的哈希。mohrss.gov.cn 页面需携带浏览器 Cookie 通过 WAF 后由 curl 抓取；presidential-order-25.html 原页面为 GB18030 编码，快照为 iconv -f GB18030 -t UTF-8 无损转换后的字节。role=law-text 的快照用于导入条文；role=version-evidence 的快照仅用于佐证文号、公布日期、修正与施行日期，其中 sales-interpretation-2012-original.html 为已被 2020 年修正取代的原始文本，不得作为现行条文使用。",
+  "sources": [
+    {
+      "id": "civil-code",
+      "role": "law-text",
+      "name": "中华人民共和国民法典",
+      "file": "raw/civil-code.html",
+      "url": "https://sjt.ln.gov.cn/sjt/sjzc/flfg/2026092410103250947/index.shtml",
+      "publisher": "辽宁省审计厅（省政府部门官网，2026-09-24 发布）",
+      "retrievedAt": "2026-11-28",
+      "bytes": 709313,
+      "sha256": "8eeccce09638671fd10ebb07fe60d38102a1b10ad1a45979ad5d3618f80eac06"
+    },
+    {
+      "id": "labor-contract-law",
+      "role": "law-text",
+      "name": "中华人民共和国劳动合同法（2012年修正）",
+      "file": "raw/labor-contract-law.html",
+      "url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394622.html",
+      "publisher": "人力资源和社会保障部官网",
+      "retrievedAt": "2026-11-28",
+      "bytes": 51262,
+      "sha256": "e557df4736f5fc46c2d88d3de88b1aec0a04e8989f14cfa2bf65dd39c2a8d923"
+    },
+    {
+      "id": "labor-law",
+      "role": "law-text",
+      "name": "中华人民共和国劳动法（2018年修正）",
+      "file": "raw/labor-law.html",
+      "url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394625.html",
+      "publisher": "人力资源和社会保障部官网",
+      "retrievedAt": "2026-11-28",
+      "bytes": 72288,
+      "sha256": "a6ef3efaf1052797beda17ff16862485a938d69e7271b99dcd50fdd26eaa1bb9"
+    },
+    {
+      "id": "social-insurance-law",
+      "role": "law-text",
+      "name": "中华人民共和国社会保险法（2018年修正）",
+      "file": "raw/social-insurance-law.html",
+      "url": "https://www.mohrss.gov.cn/xxgk2020/fdzdgknr/zcfg/fl/202011/t20201102_394629.html",
+      "publisher": "人力资源和社会保障部官网",
+      "retrievedAt": "2026-11-28",
+      "bytes": 93547,
+      "sha256": "9dd0fe48c455ca3849b50ef49bf3b7f0d5022626930183536966376c961ed938"
+    },
+    {
+      "id": "labor-contract-law-implementation",
+      "role": "law-text",
+      "name": "中华人民共和国劳动合同法实施条例",
+      "file": "raw/labor-contract-law-implementation.html",
+      "url": "https://www.gov.cn/zhengce/2008-09/19/content_2602519.htm",
+      "publisher": "中国政府网（页面标注来源：国务院办公厅）",
+      "retrievedAt": "2026-11-28",
+      "bytes": 39873,
+      "sha256": "dfcda98968a89aa1f59e730b3ebd4b70c3c640fb608db3026240ddac697608c4"
+    },
+    {
+      "id": "labor-dispute-interpretation-1",
+      "role": "law-text",
+      "name": "最高人民法院关于审理劳动争议案件适用法律问题的解释（一）",
+      "file": "raw/labor-dispute-interpretation-1.html",
+      "url": "https://www.court.gov.cn/fabu/xiangqing/282121.html",
+      "publisher": "最高人民法院官网",
+      "retrievedAt": "2026-11-28",
+      "bytes": 35563,
+      "sha256": "509492403560da7a6a8386c664cd876886046d22cb96590847b7f82d9095c8a1"
+    },
+    {
+      "id": "labor-dispute-interpretation-2",
+      "role": "law-text",
+      "name": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "file": "raw/labor-dispute-interpretation-2.html",
+      "url": "https://www.court.gov.cn/zixun/xiangqing/472691.html",
+      "publisher": "最高人民法院官网（新闻页，含解释全文）",
+      "retrievedAt": "2026-11-28",
+      "bytes": 25509,
+      "sha256": "adebfb788510a17b75972367fd6ceee055215ab75151f3fdd1ab5ffc70ff87c4"
+    },
+    {
+      "id": "sales-contract-interpretation",
+      "role": "law-text",
+      "name": "最高人民法院关于审理买卖合同纠纷案件适用法律问题的解释（2020年修正）",
+      "file": "raw/sales-contract-interpretation.html",
+      "url": "https://cicc.court.gov.cn/html/1/218/62/84/12840.html",
+      "publisher": "最高人民法院国际商事法庭官网（页面标注来源：法信）",
+      "retrievedAt": "2026-11-28",
+      "bytes": 50388,
+      "sha256": "d525031bb5d137d6b874b21ede1d94d78a46d6b3360933fbb6f514eb12521461"
+    },
+    {
+      "id": "contract-general-interpretation",
+      "role": "law-text",
+      "name": "最高人民法院关于适用《中华人民共和国民法典》合同编通则若干问题的解释",
+      "file": "raw/contract-general-interpretation.html",
+      "url": "https://www.court.gov.cn/zixun/xiangqing/419382.html",
+      "publisher": "最高人民法院官网（新闻页，含解释全文）",
+      "retrievedAt": "2026-11-28",
+      "bytes": 64503,
+      "sha256": "60dd9e30c5eb6e9079cf113efd414fd6cd08827ca175bf62fa2e51f86d80155b"
+    },
+    {
+      "id": "sme-payment-regulation",
+      "role": "law-text",
+      "name": "保障中小企业款项支付条例（2025年修订）",
+      "file": "raw/sme-payment-regulation.html",
+      "url": "https://www.gov.cn/zhengce/content/202503/content_7015401.htm",
+      "publisher": "中国政府网（国务院政策文件库）",
+      "retrievedAt": "2026-11-28",
+      "bytes": 64035,
+      "sha256": "0d13019325cf3fb11b09402d66186c6d9fba6a5d1072ae1c993aca315930d263"
+    },
+    {
+      "id": "presidential-order-45",
+      "role": "version-evidence",
+      "name": "中华人民共和国主席令（第四十五号）——公布民法典",
+      "file": "raw/presidential-order-45.html",
+      "url": "http://www.npc.gov.cn/npc/c2/c30834/202005/t20200528_306382.html",
+      "publisher": "中国人大网",
+      "retrievedAt": "2026-11-28",
+      "bytes": 5430,
+      "sha256": "603c31fac4e55c39a9e6de2f337adb67a62415484e956f59a98ad0922d1f1df3"
+    },
+    {
+      "id": "presidential-order-73",
+      "role": "version-evidence",
+      "name": "中华人民共和国主席令（第七十三号）——公布劳动合同法修改决定",
+      "file": "raw/presidential-order-73.html",
+      "url": "http://www.npc.gov.cn/zgrdw/npc/xinwen/2012-12/29/content_1749550.htm",
+      "publisher": "中国人大网",
+      "retrievedAt": "2026-11-28",
+      "bytes": 5214,
+      "sha256": "419c8fbe6332af675b37c29da37dd1b8d87e304f72747a3bed0e2fe2efb83c28"
+    },
+    {
+      "id": "presidential-order-18",
+      "role": "version-evidence",
+      "name": "中华人民共和国主席令（第十八号，2009年）——公布关于修改部分法律的决定",
+      "file": "raw/presidential-order-18.html",
+      "url": "http://www.npc.gov.cn/zgrdw/huiyi/cwh/1110/2009-08/27/content_1516109.htm",
+      "publisher": "中国人大网",
+      "retrievedAt": "2026-11-28",
+      "bytes": 3748,
+      "sha256": "734be5f78e601cd2eeafe778d1522590057b5d53cbf766a51932a15046b0c322"
+    },
+    {
+      "id": "presidential-order-24",
+      "role": "version-evidence",
+      "name": "中华人民共和国主席令（第二十四号，2018年）——公布关于修改劳动法等七部法律的决定",
+      "file": "raw/presidential-order-24.html",
+      "url": "http://www.npc.gov.cn/c2/c10134/201905/t20190521_293063.html",
+      "publisher": "中国人大网",
+      "retrievedAt": "2026-11-28",
+      "bytes": 5099,
+      "sha256": "4a744b7a28d229cce201d07213cf96f676406a1aede6afb86c92bbc241d2b90f"
+    },
+    {
+      "id": "presidential-order-25",
+      "role": "version-evidence",
+      "name": "中华人民共和国主席令（第二十五号，2018年）——公布关于修改社会保险法的决定",
+      "file": "raw/presidential-order-25.html",
+      "url": "https://www.huarong.gov.cn/33159/37006/37008/37028/37187/content_1492557.html",
+      "publisher": "华容县人民政府官网（转载主席令第二十五号及修改决定全文）",
+      "encodingNote": "原页面为 GB18030 编码，本快照为 iconv -f GB18030 -t UTF-8 无损转换后的字节",
+      "retrievedAt": "2026-11-28",
+      "bytes": 73059,
+      "sha256": "844c64a7b7b3fd1cbb33324c0de2c856fb15fa8ade4365065450a20745963318"
+    },
+    {
+      "id": "amend-2018-social-insurance-law",
+      "role": "version-evidence",
+      "name": "全国人民代表大会常务委员会关于修改《中华人民共和国社会保险法》的决定（2018）",
+      "file": "raw/amend-2018-social-insurance-law.html",
+      "url": "http://www.npc.gov.cn/npc/c2/c10134/201905/t20190521_293072.html",
+      "publisher": "中国人大网",
+      "retrievedAt": "2026-11-28",
+      "bytes": 10676,
+      "sha256": "9fcc3f9aeac3818d0f70fd6eacc07c5eee74afbccbc5a47fa9daebe1736acfad"
+    },
+    {
+      "id": "amend-2020-civil-interpretations",
+      "role": "version-evidence",
+      "name": "最高人民法院关于修改《最高人民法院关于在民事审判工作中适用〈中华人民共和国工会法〉若干问题的解释》等二十七件民事类司法解释的决定（法释〔2020〕17号）",
+      "file": "raw/amend-2020-civil-interpretations.html",
+      "url": "https://www.court.gov.cn/fabu/xiangqing/282621.html",
+      "publisher": "最高人民法院官网",
+      "retrievedAt": "2026-11-28",
+      "bytes": 327123,
+      "sha256": "47abb7d70ce5cff6d9b66d02600b62b57b64a86d7c5fd00e4725c118eb637ad9"
+    },
+    {
+      "id": "sales-interpretation-2012-original",
+      "role": "version-evidence",
+      "name": "最高人民法院关于审理买卖合同纠纷案件适用法律问题的解释（法释〔2012〕8号原始文本，已被2020年修正取代）",
+      "file": "raw/sales-interpretation-2012-original.html",
+      "url": "https://www.court.gov.cn/zixun/xiangqing/4084.html",
+      "publisher": "最高人民法院官网",
+      "superseded": true,
+      "retrievedAt": "2026-11-28",
+      "bytes": 39897,
+      "sha256": "6c30be4a294bb183c6e33aa32f80b93e1d89625a1ed1e7f7e3013f2c7fac66f6"
+    }
+  ]
+}

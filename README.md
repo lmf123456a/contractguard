@@ -1,4 +1,4 @@
-# ContractGuard 智审平台 · 比赛版 V0.4（功能已冻结）
+# ContractGuard 智审平台 · 比赛版 V0.5
 
 面向合同的**风险初筛**工具：粘贴合同或导入 DOCX → 切分条款 → 按规则检查 → 定位原文并展示依据 → 修改规则后复查 → 记录真实审查事件并导出。开放**制造业采购合同（采购方立场）**与**劳动合同（劳动者立场）**两个通道。
 
@@ -13,7 +13,7 @@ React 19 + TypeScript + Vite 8 + Tailwind CSS 4，测试用 Vitest 5。单仓库
 ```bash
 npm install
 npm run dev      # 本地开发
-npm run test     # 单元测试（Vitest，339 项）
+npm run test     # 单元测试（Vitest，V0.5 集成分支 512 项；main 冻结版为 339 项）
 npm run build    # 类型检查 + 生产构建
 npm run lint     # oxlint
 ```
@@ -54,14 +54,52 @@ saveReviewRecord(result, rulePack, events);
 | `src/data/samples/` | A | 虚构样例合同与预期结论测试 |
 | `src/pages/`、`src/components/` | B | 四个页面的正式实现 |
 | `src/app/reviewFlow.ts` | A | 统一审查入口 `runReview` |
+| `src/legal/`、`data/legal/` | B | 法条查询模块与运行时知识库（合并数据由 A 的 `scripts/merge-legal-kb.mjs` 生成） |
+| `src/app/legalBasis.ts`、`src/app/legalKb.ts` | A | 条文线索核验接缝与知识库注入点 |
+| `legal-kb/` | C | 官方快照存证源与确定性导入/校验脚本（合并时只读） |
 | `src/audit/` | A | 事件、历史、导出、完整性校验 |
 | `docs/` | A | 规范、任务板、提案、演示与测试记录 |
 
 完整任务划分见 [`docs/ContractGuard_V0.1_三人分工与开发技术规范.md`](./docs/ContractGuard_V0.1_三人分工与开发技术规范.md) 与 [`docs/ContractGuard_A_V0.2_双模式架构开发任务书.md`](./docs/ContractGuard_A_V0.2_双模式架构开发任务书.md)。
 
+## 法律知识库与依据核验
+
+> 下表数字为 V0.5 集成分支（`feat/legal-kb-merge-v05`）状态；`main` 上的 V0.4 冻结版仍是 10 部 / 97 条。
+
+审查结论卡的法律依据来自仓库内**已存证的结构化法条库**，不经网络、不含 AI 生成内容：
+
+| 项 | 数据 |
+|---|---|
+| 运行时库 | `data/legal/`：**13 部法源 / 752 条条文**（B 的 97 条基线 + C 互补条文 655 条，重复 85 条已去重） |
+| 存证源 | `legal-kb/`：18 份官方 HTML 快照（`*.gov.cn` / flk）逐份 sha256 固化，结构化导入 740 条 |
+| 风险映射 | `data/legal/risk-mapping.json`：19 类风险 → 82 个条文引用（本次合并未改动） |
+| 引用核验 | 引擎线索经 `src/app/legalBasis.ts` 逐条核对，只分 `verified` / `stale` / `unresolved` 三档 |
+| 界面口径 | 已核验才给「官方来源」外链（含效力状态与现行文本施行日）；未核验/已失效一律标「未能在法律知识库中核验」，**不拼 URL** |
+| 覆盖率 | 源码声明线索 38 条：接入前可核验 23（60.5%）→ 接入后 32（84.2%）；引擎实发线索 40 条：23 → 33。明细见 [`docs/legal-coverage.md`](./docs/legal-coverage.md) |
+| 已知缺口 | 《安全生产法》《民事诉讼法》〈仲裁法〉解释 3 部法源未收录；《仲裁法》《民法典》总则编部分条号未导入 |
+
+```bash
+npm run merge:legal     # 从 legal-kb/ 存证源确定性重建 data/legal/（同输入必同字节）
+npm run verify:legal    # 数据 schema 核验 + 与「B 基线 + C 库」合并结果逐字节比对
+node legal-kb/scripts/validate-legal-kb.mjs   # 快照哈希与导入确定性校验
+```
+
+合并规则、版本/效力冲突处理与限制见 [`docs/legal-kb-merge.md`](./docs/legal-kb-merge.md)。
+法条引用**只证明条文存在与效力状态**，是否适用于该合同仍需人工判断，不构成违法认定。
+
 ## 当前状态
 
-**V0.4 已完成最终联合验收并冻结功能**（2026-11-28，基线 `main` = `c127737`，含 PR #1~#30）。验收报告：[`docs/release-v04-final-acceptance.md`](./docs/release-v04-final-acceptance.md)。
+**V0.5 已通过最终交付验收**（2026-11-29，基线 `feature/final-integration-v05` = `f2f7020`，PR #31~#36 全部合入集成分支）。最终验收报告：[`docs/b-v05-final-delivery-acceptance.md`](./docs/b-v05-final-delivery-acceptance.md)；独立验收与缺陷清单：[`docs/b-v05-independent-acceptance.md`](./docs/b-v05-independent-acceptance.md)。**待 A 合并 PR #34 进 `main` 并重新发布**；线上在合并发布前仍是 V0.4 冻结版。
+
+V0.5 新增（相对 V0.4）：
+
+- **三层审查引擎**：确定性逻辑层（金额大小写/分项合计/价税/比例勾稽、日期先后与相对-绝对口径）、规则模式层（32 类实质风险模式 + 18+18 条规则包 v2）、跨条款层（义务↔救济、含税口径、或裁或审、开放表述）。
+- **法律知识库 13 部 / 752 条**（97 基线 + 655 互补，去重 85）：18 份官方快照 sha256 存证，结论卡依据行 verified/stale/unresolved 三档，见下节。
+- **独立验收口径**：8 份全新虚构合同加严标注，recall 0.839 / precision 0.875 / 定位率 0.962 / 违禁断言 0；既有 72 条回归的宽松面已披露（`docs/b-v05-independent-acceptance.md` §2）。
+- **AI 增强保持关闭**：`AI_ENHANCEMENT_OPEN=false` 编译期常量，入口置灰「暂未开放」，合同正文无任何外发路径。
+- 质量门禁（`f2f7020` 实测）：`npm run test` **512 项通过 / 1 跳过（36 文件）**；lint 108 文件 0/0；`npm run build` 通过；`npm run verify:legal` 含 merge:check 字节级漂移检测。
+
+以下为 V0.4 冻结时的历史记录（`main` = `c127737`，含 PR #1~#30；验收报告 [`docs/release-v04-final-acceptance.md`](./docs/release-v04-final-acceptance.md)）。
 
 已合入 main 的能力：
 
@@ -78,7 +116,7 @@ saveReviewRecord(result, rulePack, events);
 - 引擎收口（PR #14~#23）：付款日期点误判、违约金限定句范围、试用期边界、场景守卫、零规则守卫、软换行切断限定词等 8 项修复 + 43 条劳动反例基线；`pass` 统一不带 `severity`。
 - 工作台样例按通道过滤（PR #26）、输入层次重排（PR #25，DOCX → 粘贴 → 折叠的虚构样例）、审计「全通过」筛选修正（PR #27）、顶栏「查看上次审查结果」入口（PR #29）。
 
-**功能冻结**：不再新增功能、不改公共类型、不新增依赖、不动 `OPEN_MODES` 语义；后续只允许文档更正、演示材料与经负责人批准的 P0 修复。B 的 `src/App.tsx` 跨目录修改窗口已关闭。
+**功能冻结**：不再新增功能、不改公共类型、不新增依赖、不动 `OPEN_MODES` 语义；后续只允许文档更正、演示材料与经负责人批准的 P0 修复。B 的 `src/App.tsx` 跨目录修改窗口已关闭。（V0.5 即按此机制推进：三层引擎与知识库合并为负责人批准的 P0 交付，PR #31~#36，无新增依赖。）
 
 尚未完成（冻结期外）：两次结果差异对比视图、演示材料（A-07）。已知限制与非阻塞 P2 项见验收报告第 10 节与 [`docs/task-board.md`](./docs/task-board.md)「已知限制」。
 

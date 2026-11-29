@@ -9,6 +9,11 @@
     "lint": "oxlint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:ai-live": "vitest run tests/app/ai-live.test.ts",
+    "test:ai-live:run": "node scripts/ai-live-run.mjs",
+    "ai:server": "node --env-file-if-exists=.env server/ai-review-server.ts",
+    "merge:legal": "node scripts/merge-legal-kb.mjs",
+    "verify:legal": "node scripts/verify-legal-data.mjs && node scripts/merge-legal-kb.mjs --check",
     "preview": "vite preview"
   },
   "dependencies": {

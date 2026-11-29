@@ -1,58 +1,62 @@
 {
   "id": "pack-employment-v1",
-  "version": 1,
+  "version": 2,
   "contractType": "employment",
   "partySide": "employee",
   "rules": [
     {
       "id": "R-EMP-001",
-      "name": "应明确岗位与工作内容",
+      "name": "岗位与工作内容：存在性及调整是否需协商",
       "enabled": true,
       "kind": "required_clause",
       "target": "job_duties_location",
       "severity": "medium",
       "basisType": "internal_policy",
-      "description": "企业内部用工基线：劳动合同应写明从事的岗位、工作内容与工作地点，避免日后以「岗位另行安排」单方调整。未识别到时仅提示人工复核。"
+      "description": "企业内部用工基线：应写明岗位、工作内容与工作地点，并检查是否留有「公司统一安排、员工不得拒绝」这类单方调整空间。"
     },
     {
       "id": "R-EMP-002",
-      "name": "应明确合同期限",
+      "name": "合同期限：存在性与写法是否确定",
       "enabled": true,
       "kind": "required_clause",
       "target": "contract_term",
       "severity": "medium",
       "basisType": "internal_policy",
-      "description": "企业内部用工基线：合同应写明期限类型与起止日期，或以完成一定工作任务为期限。未识别到时仅提示人工复核。"
+      "description": "应写明期限类型与起止日期；期限留空或写「待定」时无法核对试用期档位与补偿计算，按信息缺失提示。"
     },
     {
       "id": "R-EMP-003",
-      "name": "应明确劳动报酬",
+      "name": "劳动报酬：存在性与单方调整风险",
       "enabled": true,
       "kind": "required_clause",
       "target": "wage_remuneration",
       "severity": "high",
       "basisType": "internal_policy",
-      "description": "企业内部用工基线：应写明工资数额、支付日与构成，口头或「按公司制度执行」不视为已约定。未识别到时仅提示人工复核。"
+      "description": "应写明数额、支付日与构成；同时检查「由公司统一调整／确定」这类把报酬留待单方决定的表述。"
     },
     {
       "id": "R-EMP-004",
-      "name": "应明确工时与休息休假",
+      "name": "工时与休假：存在性与加班报酬排除",
       "enabled": true,
       "kind": "required_clause",
       "target": "working_hours_leave",
       "severity": "medium",
       "basisType": "internal_policy",
-      "description": "企业内部用工基线：应写明工时制度、休息休假与加班安排。未识别到时仅提示人工复核。"
+      "description": "应写明工时制度、休假与加班安排；检查「无条件配合加班」「加班费已包含在工资中」等排除报酬的表述。时长上限由 R-EMP-011 核对。"
     },
     {
       "id": "R-EMP-005",
-      "name": "应明确社会保险",
+      "name": "社会保险：存在性与替代安排",
       "enabled": true,
       "kind": "required_clause",
       "target": "social_insurance",
       "severity": "high",
-      "basisType": "internal_policy",
-      "description": "企业内部用工基线：应写明参保险种、办理时点与费用承担方式。未识别到时仅提示人工复核。"
+      "basisType": "statute_reference",
+      "statuteRefs": [
+        "《劳动合同法》第72条",
+        "《社会保险法》第58条、第60条"
+      ],
+      "description": "应写明参保险种、办理时点与费用承担；命中「自愿放弃社保」「以补贴代替」「试用期不缴」时按涉嫌线索提示，需核对现行有效文本。"
     },
     {
       "id": "R-EMP-006",
@@ -74,6 +78,141 @@
       "severity": "high",
       "basisType": "internal_policy",
       "description": "企业内部用工基线：除培训服务期与竞业限制两类约定外，合同里出现由劳动者承担的违约金数额都要人工确认其适用情形与数额是否匹配。"
+    },
+    {
+      "id": "R-EMP-008",
+      "name": "试用期长度是否超过分档上限",
+      "enabled": true,
+      "kind": "statute_ceiling",
+      "target": "probation",
+      "severity": "high",
+      "basisType": "statute_reference",
+      "statuteRefs": [
+        "《劳动合同法》第19条（按合同期限分档：三个月以上不满一年≤1个月；一年以上不满三年≤2个月；三年以上或无固定期限≤6个月）"
+      ],
+      "description": "先取合同期限确定档位，再比较试用期月数；期限未识别时说明缺哪一项数据，不猜结论。同时检查「延长／重新计算试用期」这类重复约定试用期的写法。"
+    },
+    {
+      "id": "R-EMP-009",
+      "name": "试用期工资不低于约定工资的 80%",
+      "enabled": true,
+      "kind": "statute_ceiling",
+      "target": "wage_remuneration",
+      "thresholdRatio": 0.8,
+      "severity": "high",
+      "basisType": "statute_reference",
+      "statuteRefs": [
+        "《劳动合同法》第20条"
+      ],
+      "description": "提取试用期工资与转正约定工资做比值核对；只有一项数字时提示无法比对，并提醒另行核对用工所在地最低工资标准。"
+    },
+    {
+      "id": "R-EMP-010",
+      "name": "竞业限制期限与经济补偿",
+      "enabled": true,
+      "kind": "statute_ceiling",
+      "target": "non_compete",
+      "severity": "medium",
+      "basisType": "statute_reference",
+      "statuteRefs": [
+        "《劳动合同法》第23条、第24条（竞业限制期限不超过二年，应约定经济补偿）"
+      ],
+      "description": "核对竞业限制期限是否超过二年、是否同时约定经济补偿。命中时按涉嫌线索提示，适用人员范围与地域需人工确认。"
+    },
+    {
+      "id": "R-EMP-011",
+      "name": "延长工作时间是否在法定限度内",
+      "enabled": true,
+      "kind": "statute_ceiling",
+      "target": "working_hours_leave",
+      "severity": "medium",
+      "basisType": "statute_reference",
+      "statuteRefs": [
+        "《劳动法》第41条（一般每日不超过一小时，特殊原因每日不超过三小时，每月不超过三十六小时）"
+      ],
+      "description": "提取条款中明确的每日／每月加班小时数与上限比较；未给出数字时说明无法比对，不默认合规。"
+    },
+    {
+      "id": "R-EMP-012",
+      "name": "解除与经济补偿是否排除劳动者权利",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "termination_severance",
+      "severity": "high",
+      "basisType": "statute_reference",
+      "statuteRefs": [
+        "《劳动合同法》第36条、第37条、第46条、第47条"
+      ],
+      "description": "检查「公司可随时解除且不支付补偿」「员工不得辞职／须提前极长期限」等排除法定解除权与补偿义务的表述，按涉嫌线索提示。"
+    },
+    {
+      "id": "R-EMP-013",
+      "name": "不得收取押金、保证金或扣押证件",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "deposit_documents",
+      "severity": "high",
+      "basisType": "statute_reference",
+      "statuteRefs": [
+        "《劳动合同法》第9条"
+      ],
+      "description": "检查是否以押金、保证金、培训费、服装费或扣押证件等形式设定劳动者义务；命中即提示涉嫌违反禁止性规定，需人工核对。"
+    },
+    {
+      "id": "R-EMP-014",
+      "name": "劳动保护与工伤责任是否被免除",
+      "enabled": true,
+      "kind": "required_clause",
+      "target": "labor_protection",
+      "severity": "high",
+      "basisType": "statute_reference",
+      "statuteRefs": [
+        "《劳动合同法》第17条、第32条",
+        "《安全生产法》第52条",
+        "《工伤保险条例》第2条"
+      ],
+      "description": "检查「工伤自负」「与公司无关」等免除安全生产与工伤保障责任的表述，并核对职业危害告知与防护用品是否写明。"
+    },
+    {
+      "id": "R-EMP-015",
+      "name": "劳动报酬的数值与大写是否一致",
+      "enabled": true,
+      "kind": "amount_consistency",
+      "target": "wage_remuneration",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "确定性核对：中文大写金额与同句阿拉伯数字、行项金额与合计、比例与数额。数字不足时输出「疑似」并交人工核对。"
+    },
+    {
+      "id": "R-EMP-016",
+      "name": "双方责任是否对等",
+      "enabled": true,
+      "kind": "clause_balance",
+      "target": "penalty",
+      "thresholdRatio": 3,
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "比较用人单位与劳动者两侧的责任比率、上限与弃权安排，量化不对等倍数；是否显失公平由人工认定。"
+    },
+    {
+      "id": "R-EMP-017",
+      "name": "跨条款一致性：开放表述、指代与签署栏",
+      "enabled": true,
+      "kind": "semantic_cross_check",
+      "target": "contract_term",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "统计「另行协商」「按公司制度执行」「最终解释权」等未落地表述，检查「公司／甲方／用人单位」等称呼是否混用，并核对是否识别到签署盖章栏。"
+    },
+    {
+      "id": "R-EMP-018",
+      "name": "解除条款与补偿条款是否互相矛盾",
+      "enabled": true,
+      "kind": "semantic_cross_check",
+      "target": "termination_severance",
+      "severity": "medium",
+      "basisType": "internal_policy",
+      "description": "跨条款关联：一处约定「解除不支付补偿」、另一处又出现经济补偿或赔偿标准时提示口径冲突；两处均无救济时提示救济缺失。"
     }
   ]
 }

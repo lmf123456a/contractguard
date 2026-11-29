@@ -10,6 +10,8 @@ export interface PaymentTerm {
   end: number;
   /** 命中的是日历日期或固定发款日，不是账期长度，不参与上限比较。 */
   datePoint?: boolean;
+  /** 命中的是「最长／不超过 N 日」这类上限写法，而非「N 日内付款」的直接表述。 */
+  cap?: boolean;
 }
 
 const UNIT_MAP: Record<string, DayUnit> = {
@@ -28,10 +30,12 @@ const NUMBER_UNIT_ALL = /(\d{1,4})\s*个?\s*(工作日|自然日|日|天)/g;
 const DATE_POINT =
   /[0-9０-９]{4}\s*年(?:\s*[0-9０-９]{1,2}\s*月)?(?:\s*[0-9０-９]{1,2}\s*(?:日|号))?|[0-9０-９]{1,2}\s*月\s*[0-9０-９]{1,2}\s*(?:日|号)|(?:每|逐|当)\s*月\s*[0-9０-９]{1,2}\s*(?:日|号)/g;
 
-// 「……75 日内付款」与「付款期限 75 天」两类常见写法
+// 「……75 日内付款」与「付款期限 75 天」两类常见写法，外加「最长可延至 180 日」这类上限写法：
+// 上限同样是账期口径，漏掉会让「本条 30 日内付款」拿到无人质疑的通过。
 const PATTERNS = [
   { kind: 'unit_first', re: /[^。\n；;]{0,24}?\d{1,4}\s*个?\s*(?:工作日|自然日|日|天)[^。\n；;]{0,12}?(?:付款|支付)/g },
   { kind: 'keyword_first', re: /(?:付款|支付)[^。\n；;]{0,16}?\d{1,4}\s*个?\s*(?:工作日|自然日|日|天)/g },
+  { kind: 'cap', re: /(?:最长|至多|不超过|不得超过|延至|顺延至|延迟至)[^。\n；;]{0,12}?\d{1,4}\s*个?\s*(?:工作日|自然日|日|天)/g },
 ] as const;
 
 function dateSpansOf(rawText: string, clause: Clause): [number, number][] {
@@ -80,6 +84,7 @@ export function extractPaymentTerms(rawText: string, clause: Clause): PaymentTer
           quote: rawText.slice(start, end),
           start,
           end,
+          ...(kind === 'cap' ? { cap: true } : {}),
         });
         continue;
       }

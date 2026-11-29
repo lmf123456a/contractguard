@@ -1,0 +1,385 @@
+{
+  "schemaVersion": 1,
+  "note": "本文件为人工整理并经官方快照原文核验的法律元数据。每个日期/文号字段均给出 versionEvidence 引文，引文必须能在对应 raw 快照去标签、去空白后的文本中逐字找到（校验脚本强制检查）。字段为 null 表示所采官方页面未载明，不做推断。status 枚举：现行有效 / 部分失效 / 已废止 / 尚未生效。",
+  "laws": [
+    {
+      "id": "civil-code",
+      "name": "中华人民共和国民法典",
+      "category": "law",
+      "enactingBody": "全国人民代表大会",
+      "documentNumber": "中华人民共和国主席令第四十五号",
+      "status": "现行有效",
+      "statusNote": null,
+      "passedDate": "2020-05-28",
+      "promulgatedDate": "2020-05-28",
+      "effectiveDate": "2021-01-01",
+      "amendments": [],
+      "scope": {
+        "articleRange": [463, 647],
+        "note": "第三编合同：第一分编通则（第一章至第八章，第463—594条）与第二分编典型合同第九章买卖合同（第595—647条）。raw 快照含民法典全部1260条，本库仅导入与采购合同审查相关的上述范围；扩大范围时修改 articleRange 后重新运行导入脚本。"
+      },
+      "expectedArticleCount": 185,
+      "sourceId": "civil-code",
+      "articleNotes": {},
+      "versionEvidence": [
+        {
+          "sourceId": "presidential-order-45",
+          "quotes": [
+            "《中华人民共和国民法典》已由中华人民共和国第十三届全国人民代表大会第三次会议于2020年5月28日通过，现予公布，自2021年1月1日起施行。"
+          ]
+        },
+        {
+          "sourceId": "civil-code",
+          "quotes": [
+            "2020年5月28日第十三届全国人民代表大会第三次会议通过",
+            "第一千二百六十条本法自2021年1月1日起施行。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "labor-contract-law",
+      "name": "中华人民共和国劳动合同法",
+      "category": "law",
+      "enactingBody": "全国人民代表大会常务委员会",
+      "documentNumber": null,
+      "documentNumberNote": "2007年原始公布文号未见于所采官方页面；2012年修改决定以中华人民共和国主席令第七十三号公布，见 amendments 与版本证据。",
+      "status": "现行有效",
+      "statusNote": "现行文本为2012年12月28日修正后版本，修改决定自2013年7月1日起施行。",
+      "passedDate": "2007-06-29",
+      "promulgatedDate": null,
+      "effectiveDate": "2008-01-01",
+      "amendments": [
+        {
+          "date": "2012-12-28",
+          "decisionName": "全国人民代表大会常务委员会关于修改《中华人民共和国劳动合同法》的决定",
+          "promulgationDocument": "中华人民共和国主席令第七十三号",
+          "effectiveDate": "2013-07-01"
+        }
+      ],
+      "scope": { "articleRange": null, "note": "全文98条。" },
+      "expectedArticleCount": 98,
+      "sourceId": "labor-contract-law",
+      "articleNotes": {},
+      "versionEvidence": [
+        {
+          "sourceId": "labor-contract-law",
+          "quotes": [
+            "2007年6月29日第十届全国人民代表大会常务委员会第二十八次会议通过",
+            "根据2012年12月28日《全国人民代表大会常务委员会关于修改〈中华人民共和国劳动合同法〉的决定》修订",
+            "第九十八条本法自2008年1月1日起施行。"
+          ]
+        },
+        {
+          "sourceId": "presidential-order-73",
+          "quotes": [
+            "《全国人民代表大会常务委员会关于修改〈中华人民共和国劳动合同法〉的决定》已由中华人民共和国第十一届全国人民代表大会常务委员会第三十次会议于２０１２年１２月２８日通过，现予公布，自２０１３年７月１日起施行。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "labor-law",
+      "name": "中华人民共和国劳动法",
+      "category": "law",
+      "enactingBody": "全国人民代表大会常务委员会",
+      "documentNumber": null,
+      "documentNumberNote": "1994年原始公布文号未见于所采官方页面；两次修正的公布文号见 amendments 与版本证据。",
+      "status": "现行有效",
+      "statusNote": "现行文本为2018年12月29日第二次修正后版本。",
+      "passedDate": "1994-07-05",
+      "promulgatedDate": null,
+      "effectiveDate": "1995-01-01",
+      "amendments": [
+        {
+          "date": "2009-08-27",
+          "decisionName": "全国人民代表大会常务委员会关于修改部分法律的决定",
+          "promulgationDocument": "中华人民共和国主席令第十八号（2009年）",
+          "effectiveDate": "2009-08-27"
+        },
+        {
+          "date": "2018-12-29",
+          "decisionName": "全国人民代表大会常务委员会关于修改《中华人民共和国劳动法》等七部法律的决定",
+          "promulgationDocument": "中华人民共和国主席令第二十四号（2018年）",
+          "effectiveDate": "2018-12-29"
+        }
+      ],
+      "scope": { "articleRange": null, "note": "全文107条。" },
+      "expectedArticleCount": 107,
+      "sourceId": "labor-law",
+      "articleNotes": {},
+      "versionEvidence": [
+        {
+          "sourceId": "labor-law",
+          "quotes": [
+            "1994年7月5日第八届全国人民代表大会常务委员会第八次会议通过",
+            "根据2009年8月27日第十一届全国人民代表大会常务委员会第十次会议《关于修改部分法律的决定》第一次修正",
+            "根据2018年12月29日第十三届全国人民代表大会常务委员会第七次会议《关于修改〈中华人民共和国劳动法〉等七部法律的决定》第二次修正",
+            "第一百零七条本法自1995年1月1日起施行。"
+          ]
+        },
+        {
+          "sourceId": "presidential-order-18",
+          "quotes": [
+            "《全国人民代表大会常务委员会关于修改部分法律的决定》已由中华人民共和国第十一届全国人民代表大会常务委员会第十次会议于2009年8月27日通过，现予公布，自公布之日起施行。"
+          ]
+        },
+        {
+          "sourceId": "presidential-order-24",
+          "quotes": [
+            "《全国人民代表大会常务委员会关于修改＜中华人民共和国劳动法＞等七部法律的决定》已由中华人民共和国第十三届全国人民代表大会常务委员会第七次会议于2018年12月29日通过，现予公布，自公布之日起施行。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "social-insurance-law",
+      "name": "中华人民共和国社会保险法",
+      "category": "law",
+      "enactingBody": "全国人民代表大会常务委员会",
+      "documentNumber": null,
+      "documentNumberNote": "2010年原始公布文号未见于所采官方页面；2018年修改决定以中华人民共和国主席令第二十五号公布，见 amendments 与版本证据。",
+      "status": "现行有效",
+      "statusNote": "现行文本为2018年12月29日修正后版本，修改决定自公布之日（2018年12月29日）起施行。",
+      "passedDate": "2010-10-28",
+      "promulgatedDate": null,
+      "effectiveDate": "2011-07-01",
+      "amendments": [
+        {
+          "date": "2018-12-29",
+          "decisionName": "全国人民代表大会常务委员会关于修改《中华人民共和国社会保险法》的决定",
+          "promulgationDocument": "中华人民共和国主席令第二十五号（2018年）",
+          "effectiveDate": "2018-12-29"
+        }
+      ],
+      "scope": { "articleRange": null, "note": "全文98条。" },
+      "expectedArticleCount": 98,
+      "sourceId": "social-insurance-law",
+      "articleNotes": {},
+      "versionEvidence": [
+        {
+          "sourceId": "social-insurance-law",
+          "quotes": [
+            "2010年10月28日第十一届全国人民代表大会常务委员会第十七次会议通过",
+            "根据2018年12月29日第十三届全国人民代表大会常务委员会第七次会议《关于修改〈中华人民共和国社会保险法〉的决定》修正",
+            "第九十八条本法自2011年7月1日起施行。"
+          ]
+        },
+        {
+          "sourceId": "presidential-order-25",
+          "quotes": [
+            "《全国人民代表大会常务委员会关于修改＜中华人民共和国社会保险法＞的决定》已由中华人民共和国第十三届全国人民代表大会常务委员会第七次会议于2018年12月29日通过，现予公布，自公布之日起施行。"
+          ]
+        },
+        {
+          "sourceId": "amend-2018-social-insurance-law",
+          "quotes": [
+            "本决定自公布之日起施行。",
+            "2018年12月29日第十三届全国人民代表大会常务委员会第七次会议通过"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "labor-contract-law-implementation",
+      "name": "中华人民共和国劳动合同法实施条例",
+      "category": "administrative-regulation",
+      "enactingBody": "国务院",
+      "documentNumber": "中华人民共和国国务院令第535号",
+      "status": "现行有效",
+      "statusNote": null,
+      "passedDate": "2008-09-03",
+      "promulgatedDate": "2008-09-18",
+      "effectiveDate": "2008-09-18",
+      "amendments": [],
+      "scope": { "articleRange": null, "note": "全文38条。" },
+      "expectedArticleCount": 38,
+      "sourceId": "labor-contract-law-implementation",
+      "articleNotes": {},
+      "versionEvidence": [
+        {
+          "sourceId": "labor-contract-law-implementation",
+          "quotes": [
+            "国务院令第535号",
+            "《中华人民共和国劳动合同法实施条例》已经2008年9月3日国务院第25次常务会议通过，现予公布，自公布之日起施行。",
+            "二○○八年九月十八日"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sme-payment-regulation",
+      "name": "保障中小企业款项支付条例",
+      "category": "administrative-regulation",
+      "enactingBody": "国务院",
+      "documentNumber": "中华人民共和国国务院令第802号",
+      "status": "现行有效",
+      "statusNote": "现行文本为2025年3月17日国务院令第802号修订版本，自2025年6月1日起施行；原2020年7月5日国务院令第728号公布版本已被修订取代。",
+      "passedDate": "2024-10-18",
+      "promulgatedDate": "2025-03-17",
+      "effectiveDate": "2025-06-01",
+      "amendments": [],
+      "scope": { "articleRange": null, "note": "2025年修订后全文37条。passedDate 为修订通过日期（国务院第43次常务会议）。" },
+      "expectedArticleCount": 37,
+      "sourceId": "sme-payment-regulation",
+      "articleNotes": {},
+      "versionEvidence": [
+        {
+          "sourceId": "sme-payment-regulation",
+          "quotes": [
+            "《保障中小企业款项支付条例》已经2024年10月18日国务院第43次常务会议修订通过，现予公布，自2025年6月1日起施行。",
+            "2025年3月17日",
+            "（2020年7月5日中华人民共和国国务院令第728号公布2025年3月17日中华人民共和国国务院令第802号修订）",
+            "第三十七条本条例自2025年6月1日起施行。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "labor-dispute-interpretation-1",
+      "name": "最高人民法院关于审理劳动争议案件适用法律问题的解释（一）",
+      "category": "judicial-interpretation",
+      "enactingBody": "最高人民法院",
+      "documentNumber": "法释〔2020〕26号",
+      "status": "部分失效",
+      "statusNote": "第三十二条第一款自2025年9月1日起废止（法释〔2025〕12号第二十一条明令废止）；其余条文现行有效。官方页面仍刊载全文，引用第三十二条时必须注意第一款已废止。",
+      "passedDate": "2020-12-25",
+      "promulgatedDate": "2020-12-29",
+      "effectiveDate": "2021-01-01",
+      "amendments": [],
+      "scope": { "articleRange": null, "note": "全文54条。" },
+      "expectedArticleCount": 54,
+      "sourceId": "labor-dispute-interpretation-1",
+      "articleNotes": {
+        "32": {
+          "note": "第一款自2025年9月1日起废止，被法释〔2025〕12号第二十一条明令废止；第二款未废止。",
+          "evidence": {
+            "sourceId": "labor-dispute-interpretation-2",
+            "quote": "《最高人民法院关于审理劳动争议案件适用法律问题的解释（一）》（法释〔2020〕26号）第三十二条第一款同时废止。"
+          }
+        }
+      },
+      "versionEvidence": [
+        {
+          "sourceId": "labor-dispute-interpretation-1",
+          "quotes": [
+            "2020年12月25日由最高人民法院审判委员会第1825次会议通过",
+            "最高人民法院2020年12月29日",
+            "法释〔2020〕26号",
+            "第五十四条本解释自2021年1月1日起施行。"
+          ]
+        },
+        {
+          "sourceId": "labor-dispute-interpretation-2",
+          "quotes": [
+            "《最高人民法院关于审理劳动争议案件适用法律问题的解释（一）》（法释〔2020〕26号）第三十二条第一款同时废止。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "labor-dispute-interpretation-2",
+      "name": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "category": "judicial-interpretation",
+      "enactingBody": "最高人民法院",
+      "documentNumber": "法释〔2025〕12号",
+      "status": "现行有效",
+      "statusNote": null,
+      "passedDate": "2025-02-17",
+      "promulgatedDate": "2025-07-31",
+      "effectiveDate": "2025-09-01",
+      "amendments": [],
+      "scope": { "articleRange": null, "note": "全文21条。" },
+      "expectedArticleCount": 21,
+      "sourceId": "labor-dispute-interpretation-2",
+      "articleNotes": {},
+      "versionEvidence": [
+        {
+          "sourceId": "labor-dispute-interpretation-2",
+          "quotes": [
+            "2025年2月17日由最高人民法院审判委员会第1942次会议通过",
+            "最高人民法院2025年7月31日",
+            "法释〔2025〕12号",
+            "第二十一条本解释自2025年9月1日起施行。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sales-contract-interpretation",
+      "name": "最高人民法院关于审理买卖合同纠纷案件适用法律问题的解释",
+      "category": "judicial-interpretation",
+      "enactingBody": "最高人民法院",
+      "documentNumber": "法释〔2012〕8号",
+      "status": "现行有效",
+      "statusNote": "现行文本为2020年12月23日修正后版本（33条），修正决定（法释〔2020〕17号）自2021年1月1日起施行。2012年原始文本46条已被取代，仅作版本证据保存。",
+      "passedDate": "2012-03-31",
+      "promulgatedDate": "2012-05-10",
+      "effectiveDate": "2012-07-01",
+      "amendments": [
+        {
+          "date": "2020-12-23",
+          "decisionName": "最高人民法院关于修改《最高人民法院关于在民事审判工作中适用〈中华人民共和国工会法〉若干问题的解释》等二十七件民事类司法解释的决定",
+          "promulgationDocument": "法释〔2020〕17号",
+          "effectiveDate": "2021-01-01"
+        }
+      ],
+      "scope": { "articleRange": null, "note": "2020年修正后全文33条。" },
+      "expectedArticleCount": 33,
+      "sourceId": "sales-contract-interpretation",
+      "articleNotes": {},
+      "versionEvidence": [
+        {
+          "sourceId": "sales-contract-interpretation",
+          "quotes": [
+            "2012年3月31日最高人民法院审判委员会第1545次会议通过",
+            "根据2020年12月23日最高人民法院审判委员会第1823次会议通过的《最高人民法院关于修改〈最高人民法院关于在民事审判工作中适用《中华人民共和国工会法》若干问题的解释〉等二十七件民事类司法解释的决定》修正"
+          ]
+        },
+        {
+          "sourceId": "sales-interpretation-2012-original",
+          "quotes": [
+            "《最高人民法院关于审理买卖合同纠纷案件适用法律问题的解释》已于2012年3月31日由最高人民法院审判委员会第1545次会议通过，现予公布，自2012年7月1日起施行。",
+            "二○一二年五月十日",
+            "法释〔2012〕8号"
+          ]
+        },
+        {
+          "sourceId": "amend-2020-civil-interpretations",
+          "quotes": [
+            "法释〔2020〕17号",
+            "本决定自2021年1月1日起施行。"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contract-general-interpretation",
+      "name": "最高人民法院关于适用《中华人民共和国民法典》合同编通则若干问题的解释",
+      "category": "judicial-interpretation",
+      "enactingBody": "最高人民法院",
+      "documentNumber": "法释〔2023〕13号",
+      "status": "现行有效",
+      "statusNote": null,
+      "passedDate": "2023-05-23",
+      "promulgatedDate": "2023-12-04",
+      "effectiveDate": "2023-12-05",
+      "amendments": [],
+      "scope": { "articleRange": null, "note": "全文69条。" },
+      "expectedArticleCount": 69,
+      "sourceId": "contract-general-interpretation",
+      "articleNotes": {},
+      "versionEvidence": [
+        {
+          "sourceId": "contract-general-interpretation",
+          "quotes": [
+            "2023年5月23日由最高人民法院审判委员会第1889次会议通过",
+            "最高人民法院2023年12月4日",
+            "法释〔2023〕13号",
+            "第六十九条本解释自2023年12月5日起施行。"
+          ]
+        }
+      ]
+    }
+  ]
+}
