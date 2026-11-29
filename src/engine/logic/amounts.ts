@@ -162,8 +162,9 @@ export function evaluateAmountConsistency(ctx: Ctx, sections: Section[]): DraftF
   let ratioSum = 0;
   for (const section of ratioHosts) {
     for (const node of extractRatioNodes(rawText, section.start, section.end)) {
-      // 违约金、滞纳金、利率里的百分比不是付款比例，混进来会让比例合计虚高
-      if (/违约金|滞纳|赔偿|罚款|利率/.test(sentenceAt(rawText, node.start, node.end))) continue;
+      // 违约金、滞纳金、利率里的百分比不是付款比例，混进来会让比例合计虚高；
+      // 试用期工资比例、竞业限制补偿比例同理（劳动条款里的 80%/30% 与付款计划无关）
+      if (/违约金|滞纳|赔偿|罚款|利率|试用期|竞业|社保|公积金/.test(sentenceAt(rawText, node.start, node.end))) continue;
       ratioSum += node.ratio;
       if (!node.amount) continue;
       const amount = node.amount;
