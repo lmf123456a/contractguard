@@ -114,6 +114,9 @@ export function reviewContract(input: ReviewInput): ReviewResult {
     });
   } else {
     const sections = buildSections(numbered, rawText);
+    // 日期逻辑核对的是确定数字与先后关系，不存在关键词证据被否定句污染的问题；
+    // 签订日期几乎都写在抬头（A00），排除它会丢 anchors，交付早于签订这类倒挂就检不出来。
+    const dateSections = buildSections(clauses, rawText);
     const enabled = rulePack.rules.filter((r) => r.enabled);
     // 整包无启用规则时不能返回空 findings：界面会把「没有结论」读成「全部通过」。
     // 单条规则停用仍不产出该条结论，占位只针对整包，不破坏既有约定。
@@ -156,7 +159,7 @@ export function reviewContract(input: ReviewInput): ReviewResult {
           );
           break;
         case 'date_logic':
-          add('logic', evaluateDateLogic(rule, sections, rawText));
+          add('logic', evaluateDateLogic(rule, dateSections, rawText));
           break;
         case 'semantic_cross_check':
           add('semantic', evaluateSemanticCrossCheck(rule, numbered, rawText));

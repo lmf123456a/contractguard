@@ -8,7 +8,7 @@ import type { Section } from '../sections';
  * 只比较能够确定归属的日期；归属不明的一律交人工复核，不做推测。
  */
 
-const DATE_RE = /([0-9]{4})\s*年\s*([0-9]{1,2})\s*月\s*(?:([0-9]{1,2})\s*(?:日|号))?/g;
+const DATE_RE = /([0-9]{4})\s*[-/年]\s*([0-9]{1,2})\s*(?:[-/月]\s*(?:([0-9]{1,2})\s*(?:日|号)?))?/g;
 
 type Role = 'signing' | 'effective' | 'delivery' | 'acceptance' | 'payment' | 'warranty';
 
@@ -142,6 +142,7 @@ export function evaluateDateLogic(rule: Rule, sections: Section[], rawText: stri
     ['payment', 'acceptance', '付款日期早于验收日期，但文中付款以验收合格为前提，时间逻辑冲突。'],
     ['warranty', 'acceptance', '质保期起算日期早于验收日期，与「自验收合格起算」的常见约定冲突。'],
     ['effective', 'signing', '生效日期早于签订日期。'],
+    ['delivery', 'signing', '交付日期早于签订日期：合同签订前即承诺完成交付，时间逻辑不成立。'],
   ];
   for (const [later, earlier, message] of checks) {
     const l = earliest(later);
