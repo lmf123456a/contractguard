@@ -251,3 +251,46 @@ npm run verify:legal → laws=13 articles=752 risks=19 全部通过 + merge:chec
 
 知识库回滚：删除 `data/legal/{laws,articles}.json` 中的 `origin: 'c-kb'` 记录即回到 97 条基线
 （B 的 97 条与合并前逐字节相同，`git checkout HEAD~1 -- data/legal` 亦可），接缝与 UI 无需改动即可继续工作。
+
+## 14. V0.5 上线与比赛版冻结记录（A，2026-11-29）
+
+负责人批准最终交付（验收基线 `f8d86d0`）后执行：PR #34 描述改为 `docs/pr-34-final-description.md` 的最终交付口径 → 合并 `main` → 在 `main` 上重新构建 → Qoder Sites 发布原站点 → 线上取证 → 打 tag 冻结。
+
+### 14.1 合并与构建
+
+| 项 | 值 |
+|---|---|
+| 验收基线 | `f8d86d0`（B 的最终交付验收提交） |
+| `main` 合并提交 | `1161bad`（Merge PR #34，树内容与 `f8d86d0` 逐字节相同） |
+| CI | PR #34 head `f8d86d0` 全绿（run `46266806180`）；`main` push 触发的工作流同样全绿。`ci.yml` 只在 push/PR 到 `main` 时运行，故集成分支期的 PR 无 checks 属预期 |
+| 构建环境 | `main` @ `1161bad`，`npm ci` 干净安装后 `npm run build` |
+| 产物 | `dist/assets/index-BmZkDCnd.js` 1,107,869 B · sha256 `54ab5f5a6c09a1cca9da40880bef2d03b7ca9adcf918484aa55b45cf2028a914`<br>`dist/assets/index-DXm5NXxd.css` 28,045 B · sha256 `08fc29284e50f7c0842c90879e511d70d4680aefc8ad26bd618e9619b1c9cfec`<br>`dist/index.html` 485 B；产物内无 source map、无密钥串 |
+
+### 14.2 发布（沿用原站点，未新建）
+
+- 站点：`https://contractguard-demo-qwdvjr3wsd9.qoder.zone`（`projectId 01a1fcb4-0775-71be-ae26-d830dc41f3be`、`siteId 01a1fcb4-0778-7766-b96a-2d1ad20c336c`，与 V0.4 同一站点，未换地址、未改访问策略）
+- 发布 action：`5d595372-1037-4d86-9894-6d65c9c4164d` · 校验 operation `01a22789-cd9a-7683-95a2-4a51f3160fea` · 发布 operation `01a2278b-45ab-7f3b-ac39-283e88432e3a`（state succeeded、committed true）
+- 状态：`published: true`、`lifecycle active`、`access_mode public`、`blockers []`；`webDirectory = dist`、`spa = false`
+-  descriptor：`.ContractGuard 合同风险初筛.qoder.site` 由本次 action 重写（`descriptorStatus: written`）
+
+### 14.3 线上核验（对 B §7 核对清单逐项）
+
+| 核对项 | 结果 |
+|---|---|
+| 线上 JS/CSS 与本地 SHA-256 一致 | **一致**：`curl` 下载后 `54ab5f5a…a914` / `08fc2928…cfec`，字节数 1,107,869 / 28,045 与 `dist/` 完全相同；线上 `index.html` 为 57,527 B，多出的是托管平台注入的水印角标脚本（平台行为，非应用代码） |
+| 752 条知识库在线上 | 线上产物内 `verifiedAt` 值 `2026-11-28` 出现 **752** 次、`c-kb` **655** 次；抽样 `mfd:六百零五`、`cgi:五十三`、`jd1:三十二`（含「部分失效（第一款自2025-09-01…）」状态串）条文正文逐段命中，证明合并库随包发布而非仅存在于仓库 |
+| 采购通道核心流程 | 线上样例 A → 「检查结果（20 项）」（命中 2 / 需复核 9 / 通过 9），R-PAY-001 命中「75 日内付款」并给出 60 天上限建议 |
+| 劳动合同通道核心流程 | 线上切「个人劳动合同」→ 审查立场显示「劳动者立场 · 可用」→ 样例 F → 「检查结果（18 项）」，试用期超限与劳动者违约金均命中 |
+| 法律依据 + 官方来源 | 两张卡渲染「法律依据（仅证明条文存在与效力状态…）」+「中华人民共和国劳动合同法第十九条（现行有效，施行 2013-07-01）」与第三十条同型，外链 `https://flk.npc.gov.cn/detail?id=…&title=中华人民共和国劳动合同法`；`rel` 为 `noreferrer noopener` |
+| AI 保持禁用 | 开关 `disabled`、文案「暂未开放」+「本版本为纯前端部署，不连接任何模型服务，合同正文不会离开本机」；`AI_ENHANCEMENT_OPEN` 作为标识符已被编译期常量折叠，产物中不再出现 |
+| 数据不出本机 | 两轮完整审查后，页面网络记录只有 2 条同源静态资源请求；按 xhr/fetch/websocket/eventsource 过滤为 **0 条**，含 `/api/ai-review` 在内的任何外发均未发生 |
+
+与 B §7 预期的一处差异（如实登记）：清单期望「样例 F 的社会保险卡带《社会保险法》第五十八条 verified 外链」，线上该卡为 R-EMP-005 的**「未在文中可靠定位对应原文」需人工复核**分支，不带法律依据行。成因是 `statuteRefs` 挂在**已定位到表述**的风险模式命中上（`src/engine/patterns/riskPatterns.ts:357,480`），而样例 F 的正文刻意不含社保表述——按「无法可靠判定时返回 needs_review、不编造法律依据」的既定约束，这条缺失提示不应伪造引用。社保线索在正文含相关表述的合同上仍可带出（已由 `tests/legal/*` 与 B 独立验收取证）。
+
+线上未重复取证、沿用既有证据的项：390×844 无横向溢出（B 在 preview 版取证 `/tmp/cg-v05-mobile.png`）、DOCX 导入往返（测试套件锁定）。
+
+### 14.4 冻结
+
+- `main` = `1161bad`，打附注 tag 标记比赛版冻结点；冻结后 **不再新增功能、不再改动规则与判定逻辑**，赛前只做会导致门禁失败的修复。
+- 冻结口径：三层引擎（确定性勾稽 + 18+18 规则包 + 跨条款语义层）、知识库 13 部 / 752 条、测试 512 passed / 1 skipped（36 文件）、lint 108 文件 0/0、AI 增强与供应商立场关闭。
+- 演示必说的边界沿用 `docs/pr-34-final-description.md`：切分只认「第X条 / 1.1」；法律依据=线索非认定；回归 recall 1.000 为内部宽松自评口径，对外引用用加严口径 0.839 并注明。

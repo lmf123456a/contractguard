@@ -101,6 +101,7 @@
 | D-04 功能面验证（生产构建） | B | Done | 首屏 mount 103ms、样例审查提交→结果渲染 22ms、390px 无横向溢出；产物 JS 1.06MB（**gzip 0.22MB**）+ CSS 27KB（gzip 6KB），法条库随包本地加载、零网络请求。法律依据链取证：劳动样例 5/5 `basisRefs` 对合并库全部 `verified`（含 2025 修订新条文与嵌套书名号司法解释），`FindingCard` verified 才渲染外链、stale/unresolved 只给文字，全 external 链接 `noopener noreferrer`。DOCX/规则中心/审计历史由对应测试套件锁定。 |
 | D-05 AI 禁用与不外发确认 | B | Done | `AI_ENHANCEMENT_OPEN = false` 为编译期常量（`src/app/aiProvider.ts:72`），构建产物中 AI 入口恒为置灰「暂未开放」，无路径可开启；`src/` 全量扫描无 `fetch/XHR/sendBeacon` 业务调用（dist 中唯一 fetch 是 vite 模块预加载 polyfill，同源）；合同正文仅 localStorage，隐私文案「浏览器本地处理 · 不上传」与实现一致。 |
 | D-06 文档口径统一与本表更新 | B | Done | README 已为 512 项 / 752 条口径（A 于 #36 内更新，B 复核数字与实测一致）；最终验收报告 `docs/b-v05-final-delivery-acceptance.md`；PR #34 描述稿 `docs/pr-34-final-description.md`。 |
+| D-07 合并 main、发布原站点与线上取证 | A | Done | PR #34 标题与描述改为最终交付口径后合并 `main`（`1161bad`，树 = `f8d86d0`）；CI 在 `f8d86d0` 与 `main` push 双双全绿。在 `main` 上 `npm ci && npm run build` 发布**原站点**（同 projectId/siteId/host，未新建、未改访问策略）：线上 `index-BmZkDCnd.js` 与 `index-DXm5NXxd.css` 的 SHA-256、字节数与本地 dist 逐字节一致；线上产物内 `verifiedAt=2026-11-28` 命中 752 次、`c-kb` 655 次，752 条库确认随包发布。浏览器实测双通道（采购样例 A → 20 项；个人劳动合同样例 F → 18 项，立场「劳动者立场 · 可用」），法律依据卡带 flk.npc.gov.cn verified 外链，AI 开关置灰「暂未开放」，两轮审查后按 xhr/fetch/websocket 过滤网络请求为 **0**。差异登记见 `docs/final-integration-report.md` §14.3（样例 F 社保卡是「未定位原文」的 needs_review，按不伪造引用约束不带法律依据行）。 |
 
 ## 未开始
 
@@ -160,5 +161,6 @@
 - DOCX 导入只在浏览器本地解析（`src/components/docxExtract.ts`，手解 ZIP + `DecompressionStream`，只读 `word/document.xml`），有 5 MB 文件上限；**2026-11-28（PR #30）起另有 20 MB「解压后体积」上限**：中央目录声明超限即早拒，声明造假时也在流式解压中累计到上限就中止，zip-bomb 内存放大风险已收口。仍需说明：解析失败或超限时不会覆盖已输入的草稿，界面会提示「原草稿未被覆盖」。
 - DOCX 纯文本化会丢掉 Word 里的排版语义（分栏、文本框、脚注、批注、修订痕迹、表格结构以外的对齐关系），提取出的正文顺序不保证与视觉阅读顺序完全一致；因此导入后界面要求用户**人工确认正文完整**再审查，审查结论仍以粘贴/导入的那段文本为准。
 - `src/components/ContractInput.tsx` 的 `samplesNote` 属性在 PR #26 删除过期提示后已无调用方传入，属实际无效的死属性（P2，归 B）：下次改动该组件时可一并清掉，勿在演示前单独为此开 PR。
-- 线上版本已对齐冻结版本：2026-11-28 发布 `c127737` 的构建（`index-CaZc5Xeu.js` + `index-BFcQahi7.css`），DOCX 导入、样例通道过滤、审计筛选修复、上次结果入口、20 MB 解压上限**全部在线上**，线上字节与本地 dist 一致（A-REL-09）。此前「线上落后于 main」的限制已解除；后续若再改动源码，须重新走三件套 + 重发 + 线上取证流程。
-- **V0.5 已集成、未合 main、未上线**（2026-11-29 更新）：三层引擎、规则包扩容、知识库 97→752 条合并（PR #35、#36）均已合入集成分支 `feature/final-integration-v05`（`f2f7020`），**PR #34（集成分支 → main）待 A 审批合并**。线上与 `main` 仍是 V0.4 冻结版；演示 V0.5 能力须跑集成分支本地构建（`npm run build && npm run preview` 或 `npm run dev`），不能引用公网地址；公网版本仍是 6 条结论那份，演示时需说明差异。
+- ~~线上版本已对齐冻结版本：2026-11-28 发布 `c127737` 的构建（`index-CaZc5Xeu.js` + `index-BFcQahi7.css`）~~ → **2026-11-29 已由 V0.5 取代**：线上为 `main` @ `1161bad` 的构建（`index-BmZkDCnd.js` + `index-DXm5NXxd.css`），线上字节与 SHA-256 与本地 dist 逐字节一致（D-07 / §14）。线上与 `main` 一致这条限制仍成立；后续若再改动源码，须重新走三件套 + 重发 + 线上取证流程。
+- ~~**V0.5 已集成、未合 main、未上线**~~（2026-11-29 更新）：三层引擎、规则包扩容、知识库 97→752 条合并（PR #35、#36）已合入集成分支 `feature/final-integration-v05`（`f2f7020`），**PR #34（集成分支 → main）待 A 审批合并**。线上与 `main` 仍是 V0.4 冻结版；演示 V0.5 能力须跑集成分支本地构建（`npm run build && npm run preview` 或 `npm run dev`），不能引用公网地址；公网版本仍是 6 条结论那份，演示时需说明差异。
+  → **该条已失效并解除（2026-11-29 D-07）**：PR #34 按最终交付口径合并 `main`（`1161bad`），V0.5 已发布至原站点公网地址，`main` / 线上 / 冻结 tag 三者对齐，演示可直接用公网站点，无需本地构建。仍需在演示中说明的边界改为：条款切分只认「第X条 / 1.1」、法律依据=线索非认定、供应商立场与 AI 增强未开放、对外召回指标用加严口径 0.839 并注明口径。
