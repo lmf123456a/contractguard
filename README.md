@@ -13,7 +13,7 @@ React 19 + TypeScript + Vite 8 + Tailwind CSS 4，测试用 Vitest 5。单仓库
 ```bash
 npm install
 npm run dev      # 本地开发
-npm run test     # 单元测试（Vitest，V0.5 集成分支 512 项；main 冻结版为 339 项）
+npm run test     # 单元测试（Vitest，main 冻结版 512 项 / 1 skipped，36 文件）
 npm run build    # 类型检查 + 生产构建
 npm run lint     # oxlint
 ```
@@ -64,7 +64,7 @@ saveReviewRecord(result, rulePack, events);
 
 ## 法律知识库与依据核验
 
-> 下表数字为 V0.5 集成分支（`feat/legal-kb-merge-v05`）状态；`main` 上的 V0.4 冻结版仍是 10 部 / 97 条。
+> 下表数字为 `main` 冻结版（`1161bad`，含 PR #35、#36）状态：13 部 / 752 条，线上产物与本地逐字节一致（核验记录见 [`docs/final-integration-report.md`](./docs/final-integration-report.md) §14）。
 
 审查结论卡的法律依据来自仓库内**已存证的结构化法条库**，不经网络、不含 AI 生成内容：
 
@@ -89,7 +89,7 @@ node legal-kb/scripts/validate-legal-kb.mjs   # 快照哈希与导入确定性�
 
 ## 当前状态
 
-**V0.5 已通过最终交付验收**（2026-11-29，基线 `feature/final-integration-v05` = `f2f7020`，PR #31~#36 全部合入集成分支）。最终验收报告：[`docs/b-v05-final-delivery-acceptance.md`](./docs/b-v05-final-delivery-acceptance.md)；独立验收与缺陷清单：[`docs/b-v05-independent-acceptance.md`](./docs/b-v05-independent-acceptance.md)。**待 A 合并 PR #34 进 `main` 并重新发布**；线上在合并发布前仍是 V0.4 冻结版。
+**V0.5 已正式冻结并上线**（2026-11-29）。负责人批准最终交付后，PR #34 以 `docs/pr-34-final-description.md` 的口径合入 `main`（合并提交 `1161bad`，验收基线 `f8d86d0`，CI 全绿），构建产物发布至原站点 <https://contractguard-demo-qwdvjr3wsd9.qoder.zone>，线上 JS/CSS 与本地 SHA-256 逐字节一致。最终验收报告：[`docs/b-v05-final-delivery-acceptance.md`](./docs/b-v05-final-delivery-acceptance.md)；独立验收与缺陷清单：[`docs/b-v05-independent-acceptance.md`](./docs/b-v05-independent-acceptance.md)；发布与线上取证记录：[`docs/final-integration-report.md`](./docs/final-integration-report.md) §14。
 
 V0.5 新增（相对 V0.4）：
 
@@ -131,11 +131,17 @@ V0.5 新增（相对 V0.4）：
 
 ## 部署
 
-最近一次发布（Qoder Sites，2026-11-28，构建自 main `c127737`，即 V0.4 冻结版本）：<https://contractguard-demo-qwdvjr3wsd9.qoder.zone>
+最近一次发布（Qoder Sites，2026-11-29，构建自 main `1161bad`，即 **V0.5 比赛版冻结**）：<https://contractguard-demo-qwdvjr3wsd9.qoder.zone>
+
+- 发布记录：沿用**原站点**（`projectId 01a1fcb4-0775-71be-ae26-d830dc41f3be`、`siteId 01a1fcb4-0778-7766-b96a-2d1ad20c336c`，未新建、未改访问策略）；actionId `5d595372-1037-4d86-9894-6d65c9c4164d`，校验操作 `01a22789-cd9a-7683-95a2-4a51f3160fea`，发布操作 `01a2278b-45ab-7f3b-ac39-283e88432e3a`，状态 `published: true`、`operation.state: succeeded`、`committed: true`、`blockers: []`；产物 `dist/assets/index-BmZkDCnd.js`（**1,107,869 B**，SHA-256 `54ab5f5a6c09a1cca9da40880bef2d03b7ca9adcf918484aa55b45cf2028a914`）、`dist/assets/index-DXm5NXxd.css`（**28,045 B**，SHA-256 `08fc29284e50f7c0842c90879e511d70d4680aefc8ad26bd618e9619b1c9cfec`）。
+- **线上与本地一致性实测（2026-11-29）**：`curl` 首页 **200**（57,527 B，引用上述 JS + CSS）；两份产物下载后字节数与 SHA-256 **与本地 `dist` 逐字节相同**。线上产物内含 752 条知识库（`verifiedAt: 2026-11-28` 命中 752 次、`origin: c-kb` 655 次），并抽样命中 C 侧独有记录 `mfd:六百零五`、`cgi:五十三` 与 `jd1:三十二` 的部分失效标注。
+- 线上功能实测（2026-11-29，浏览器）：采购通道样例 A → 「检查结果（20 项）」（命中 2 / 需复核 9 / 通过 9）；切「个人劳动合同」后立场为「劳动者立场 · 可用」，样例 F → 「检查结果（18 项）」，试用期超限与劳动者违约金均命中；法律依据卡渲染「中华人民共和国劳动合同法第十九条（现行有效，施行 2013-07-01）」+ flk.npc.gov.cn 外链（另有一处第三十条同型）。AI 开关 `disabled` + 「暂未开放」；两轮审查后按 xhr/fetch/websocket/eventsource 过滤网络请求为 **0 条**，仅 2 条同源静态资源，确认无合同正文外发。取证详情与差异登记见 [`docs/final-integration-report.md`](./docs/final-integration-report.md) §14.3。
+
+上一版发布（2026-11-28，构建自 main `c127737`，V0.4 冻结版）：
 
 - 发布记录：actionId `1c453208-da60-4f40-aa26-b048802923b6`，发布操作 `01a21fc9-9623-77cf-b503-f5e4736cd287`，状态 `published: true`、`operation.state: succeeded`、`committed: true`、`readiness: publication_completed`；产物 `dist/assets/index-CaZc5Xeu.js`（**316,473 B**，SHA-256 `e746a9f59f89c8b2e90c4195def1a6651717b942a76da39b9a3784faf29409eb`）、`dist/assets/index-BFcQahi7.css`（**25,070 B**，SHA-256 `af985931d9de7c2535da2249375c3b48850b060bbbf0e62436278abe6c7a740f`）。
 - **线上与本地一致性实测（2026-11-28）**：`curl` 首页 **200**（57,527 B，引用上述 JS + CSS）；`curl .../assets/index-CaZc5Xeu.js` → **200**，316,473 B，SHA-256 **与本地 `dist` 逐字节一致**；`curl .../assets/index-BFcQahi7.css` → **200**，25,070 B，SHA-256 同样一致；上一版产物 `assets/index-BNKLrr6E.js` → **404**（已被替换）。
-- 本次发布内容 = PR #1~#30 全部，相对上一版线上（`4fdb6a4`）新增 **PR #29 顶栏「查看上次审查结果」入口**与 **PR #30 DOCX 20 MB 解压上限**。DOCX 导入、样例通道过滤、审计「全通过」筛选修正均已在线上。
+- 该版发布内容 = PR #1~#30 全部，相对上一版线上（`4fdb6a4`）新增 **PR #29 顶栏「查看上次审查结果」入口**与 **PR #30 DOCX 20 MB 解压上限**。DOCX 导入、样例通道过滤、审计「全通过」筛选修正均已在线上。其产物 `index-CaZc5Xeu.js` 已于 2026-11-29 被 V0.5 构建替换，请求返回 **404**。
 - 线上功能实测（2026-11-28）：工作台有「选择 DOCX 文件」（`accept=".docx,…"`）与默认折叠的「体验虚构样例」；采购通道样例 chips 仅 A~D、切到个人劳动合同后仅 E/F，规则包显示 `pack-employment-v1 · v1 · 启用 7/7 项`；样例 F 审查得「命中 2 / 需复核 2 / 通过 3」，两处高亮真实偏移 **264 / 405** 且 `rawText.slice(start,end)` 与高亮文本一致；点「工作台」后顶栏出现「查看上次审查结果」，点击回到同一份结果（仍 2 处高亮）；审计历史页筛选与导出校验区正常；`performance` 资源条目仅 2 条（JS + CSS），**站外请求 0**，确认仍是无后端纯前端运行。
 - 历史发布：2026-11-27 晚 actionId `80db4cf4-1d6c-4640-94d2-868adbd9f502`（构建自 `4fdb6a4`，产物 `index-BNKLrr6E.js` 315,624 B + `index-C6uEaWZM.css` 24,993 B）；2026-11-26 actionId `da3662c1-87da-446c-b3c9-3b54b91d8ddb`（`c14c33d`，`index-BYu9Sira.js`）；2026-11-24 首发 actionId `904b6257-3e26-44c3-ad07-24c9728bdbb8`（`72e4fd2`，`index-ByV4SieP.js`）。均已被后续发布替换，旧产物请求返回 404。
 - 产物哈希**跨平台不可比**：同一提交下 Windows 与 ubuntu-latest 的 JS 产物名与大小不同（差约 180 B），CSS 相同；已排除样例行尾（6 份样例 blob 全为 CRLF、仓库无 `.gitattributes`）与 Tailwind 扫描 Markdown 两种猜测，成因未查明。因此「线上 == 本地」的判定只在**同一台构建机**内成立（本轮即如此），不与 CI 产物比对。
