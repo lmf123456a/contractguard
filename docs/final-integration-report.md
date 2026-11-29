@@ -3,7 +3,7 @@
 - 集成分支：`feature/final-integration-v05`（本地，尚未推送）
 - 基线：`origin/main` = `c720807`（B 的法律知识库 P0）；V0.4 冻结点 = `892b599`
 - 本报告所有数字均来自本次实际执行的命令与浏览器操作，未接入的能力一律不写「已支持」。
-- 核验时间：2026-11-28
+- 核验时间：2026-11-28；§13 与 §1/§7/§9/§12 的知识库数字于 2026-11-29 在 `feat/legal-kb-merge-v05`（基线 `dd47084`）复跑更新。
 
 ## 1. B / C 交付物审查结果
 
@@ -11,7 +11,7 @@
 | --- | --- | --- | --- |
 | 法律知识库（10 部法源 / 97 条核验原文 / 19 类风险映射 + `src/legal` 查询模块） | B，已在 `origin/main`（`c720807`） | `npm run verify:legal` 通过：`laws=10 articles=97 risks=19`；条文含 `status`、`effectiveDate`、`sourceUrl`、`verifiedAt`，可支撑「官方来源」展示 | 已接入，唯一注入点 `src/app/legalKb.ts:14`；查询接口保持 B 的原样，未改名 |
 | PR #33 独立 AI 增强模块（`src/ai-review/` + `server/ai-review-server.ts`） | C，分支 `feat/c-ai-review`，GitHub 状态 **OPEN** | 服务端调用、Prompt 构造、JSON 解析、原文逐字校验、法条白名单、超时与降级、密钥管理均实现且可用；**合同正文中的提示词注入已有围栏**（`buildMessages` 每次调用生成不同围栏、正文声明为数据、法条白名单排在正文之前，见 `tests/ai-review/server-hardening.test.ts:185` 起） | 已合并进集成分支（merge `e14bd74`）并追加加固提交（`eaef3d2` + 本次 2 处修复），详见 §2 |
-| PR #32 独立法律知识库（自称 740 条 / 40 类风险映射） | C，分支 `feat/c-legal-kb`，GitHub 状态 **OPEN** | 与 B 库为**两套并行数据**，条号书写、效力字段与查询接口均不同；全量替换会影响当前交付 | **按指示暂缓合并**，未并入、未叠加条数，界面与报告中不宣传为已支持能力；独立成果保留在 C 的分支 |
+| PR #32 独立法律知识库（自称 740 条 / 40 类风险映射） | C，分支 `feat/c-legal-kb`，GitHub 状态 **OPEN** | 快照 sha256 校验报 20 项 mismatch，根因是 C 首次提交时 `core.autocrlf=input` 把 10 份快照的 CRLF 归一化成 LF 存进 blob（`legal-kb/.gitattributes` 的 `* -text` 晚一个提交加入且未 renormalize），而 `sources.json` 固化的是原始下载字节。修复：9 份按原 URL 重抓即逐字节命中，`presidential-order-25` 原页已改版，穷举「唯一缺 CR 的那一行」365 种候选命中清单 sha256；逐份核验去 CR 后正文一字未改。**校验逻辑一行未改、未放宽** | **A 已接管并完成数据层合并**（见 §13）：运行时库 97 → **752 条 / 13 部**，只收录互补条文；`src/legal/query.ts` 接口未改名、`risk-mapping.json` 未改。GitHub 上的 PR #32 仍 OPEN，未直接合并该 PR |
 | PR #35 B 的 V0.5 独立验收（8 份全新合同 + 引擎修复 + 验收报告） | B，分支 `accept/b-v05-final`，GitHub 状态 **MERGED**（`82eb8d0`） | 改动严格限定在 `src/engine/` + `tests/` + `docs/`，未触碰 App.tsx / AI 模块 / 共享类型 / 部署配置；6 处引擎修复全部是通用正则与校验维度（附件期限冲突、数量调整×总价静态、ISO 日期与交付↔签订先后、行金额前缀、比例合计排除非付款百分比、4 处措辞窗口放宽），无样例硬编码；把此前宽松的既有断言改为限定 ruleId 的更严写法；A 独立复跑验收脚本得到同一组数字，并验证**回退 `src/engine/` 到修复前同一批用例即失败、召回从 0.839 降到 0.581 且 B7 干净合同出现 1 处误报**——证明修复真实生效而非标注放水 | 已合入集成分支；D-01～D-04 四项剩余漏报作为公开边界保留，不强行补齐 |
 
 ## 2. PR #33 审查中发现并修复的问题
@@ -105,10 +105,27 @@ ebfe24b feat: V0.5 P0 合同审查核心能力修复与三层链路升级
 
 ## 7. 实际使用的知识库规模
 
-- 已接入并参与核验：**97 条条文 / 19 类风险映射 / 10 部法源**（`npm run verify:legal` 与 `/api/health` 返回一致：`{"kb":{"articles":97,"riskTypes":19}}`）。
-- 「官方来源」链接只来自库内 `sourceUrl`，未核验成功的条文一律标「未能核验」，不拼 URL。
-- C 的 740 条库**未接入**，不计入能力，界面与报告中不得表述为「支持 740 条」。
-- A 对引擎与规则包内 `statuteRefs` 的独立交叉核对（脚本按「法名 + 条号」去重展开，与 B 报告 §3 的按引用串去重口径略有差异）：41 条引用串 → 44 个唯一「法名+条号」组合，其中 **26 个可在 97 条库内命中原文**；库内完全没有该法名的是《安全生产法》《民事诉讼法》2 条引用，另有《不定时/综合工时审批办法》只引法名不引条号；其余 16 个组合属法名在库、条号未收录（集中在《劳动合同法》第12/17/18/32/35/36/43/72条、《仲裁法》第5/16/18条、《民法典》第6/533/565/618条、《劳动法》第39条）。这些缺口是**知识库覆盖面问题而非引用错误**，`src/app/legalBasis.ts:110-123` 对未命中一律输出 `unresolved` 并写明「库中未收录『某法』某条」，不给链接、不拼 URL；该分支在 `tests/app/integration.test.ts:113-125` 有断言锁定。
+> 本节数字在 A 接管法律知识库集成后更新（2026-11-29），合并规则、冲突处理与逐条覆盖率见
+> [`docs/legal-kb-merge.md`](docs/legal-kb-merge.md) 与 [`docs/legal-coverage.md`](docs/legal-coverage.md)。
+
+- 已接入并参与核验：**752 条条文 / 13 部法源 / 19 类风险映射**（`npm run verify:legal` 返回 `laws=13 articles=752 risks=19`，并与「B 基线 + C 存证库」的确定性合并结果逐字节一致）。
+  构成：B 的 97 条基线记录**逐条未改**（`origin` 非 `c-kb`）+ C 的互补条文 655 条（`origin: 'c-kb'`，带快照路径与 sha256）；
+  C 侧 740 条中有 85 条与 B 重复，去重保留 B，**不是 97 + 740 = 837**。
+- 新增法源 3 部司法解释（合同编通则解释 69 条、劳动争议解释（一）54 条、买卖合同解释 33 条）；
+  B 独有的工伤保险条例、劳动争议调解仲裁法、仲裁法（2025 修订）全部保留。
+- 效力冲突：劳动争议解释（一）为「部分失效」——只有第 32 条第一款自 2025-09-01 废止（法释〔2025〕12号第二十一条明文），
+  该条按 `stale` 呈现且**不给链接**，其余 53 条按 C 的 `statusNote` 记为现行有效；法级登记表保留「部分失效」+ 说明，不掩盖。
+- 「官方来源」链接只来自库内 `sourceUrl`（flk / gov.cn / court.gov.cn），未核验成功的条文一律标「未能核验」，不拼 URL。
+- 引用核验覆盖率（两套口径，只描述已声明的线索，不代表任意合同的核验能力）：
+  - 源码声明的条文线索 38 条：接入前 verified **23（60.5%）** → 接入后 **32（84.2%）**，stale 0，仍未核验 6。
+  - 引擎对内置样例 + 8 个回归场景真实写出的线索 40 条：接入前 **23** → 接入后 **33**，仍未核验 7。
+  - 本次新增可核验条文 9 条：`lct:十二/十七/三十六/七十二`、`ll:三十六/三十九`、`mfd:五百三十三/五百六十五/六百一十八`。
+- 接缝侧修掉的两个真实缺陷（不修则合并库的收益不可见）：中文序号「五百一十/一百零八」档漏字，
+  以及法名内含书名号的司法解释全称永远解析不出。两者均有测试锁定（`tests/legal/merged-kb.test.ts`）。
+- 仍未核验线索的成因（公开边界，不表述为「已全部覆盖」）：《安全生产法》《民事诉讼法》〈仲裁法〉解释 3 部法源未收录；
+  《仲裁法》第5/16 条与《民法典》第6 条属法源在库但条号未导入（C 的民法典只导入第 463—647 条）；
+  《不定时/综合工时审批办法》只引法名不引条号，接缝按「无法解析」标待核对；
+  一条线索串内含两个条号（「第16条、第18条」）时只核验首个。`src/app/legalBasis.ts:123-144` 对未命中一律 `unresolved` 并写明原因。
 
 ## 8. 真实 API 联调结果
 
@@ -125,11 +142,11 @@ ebfe24b feat: V0.5 P0 合同审查核心能力修复与三层链路升级
 ## 9. 自动化测试结果
 
 ```
-npm run test   →  Test Files 32 passed | 1 skipped（ai-live 需密钥）   Tests 487 passed | 1 skipped
+npm run test   →  Test Files 35 passed | 1 skipped（ai-live 需密钥）   Tests 512 passed | 1 skipped
 npx tsc -b     →  无输出（通过）
-npm run lint   →  Found 0 warnings and 0 errors（100 文件）
-npm run build  →  ✓ built，dist/assets/index-D67fc7KA.js 532.19 kB / gzip 158.77 kB、index-CQvEFXve.css 26.85 kB
-npm run verify:legal → laws=10 articles=97 risks=19 全部通过
+npm run lint   →  Found 0 warnings and 0 errors（108 文件）
+npm run build  →  ✓ built（见下方体积说明）
+npm run verify:legal → laws=13 articles=752 risks=19 全部通过 + merge:check 逐字节一致
 ```
 
 以上数字在 PR #35 合入后的 `82eb8d0` 上复跑确认（合入前为 476 passed / 98 文件 / 528.32 kB）。新增的 11 条用例来自 B 的独立验收与修复锁定。
@@ -187,7 +204,7 @@ npm run verify:legal → laws=10 articles=97 risks=19 全部通过
 未完成：
 
 1. 真实模型联调（§8）与 AI 服务的公网部署（§11）——负责人 2026-11-28 已决定比赛版不做这两项：不接入真实 LLM、不移植 Deno，AI 入口置灰「暂未开放」。第 7 项证据因此保持空缺，不以桩链路冒充真实调用；将来要补齐时在服务端配置 `CG_LLM_*` 后执行 `npm run test:ai-live:run`，并把 `AI_ENHANCEMENT_OPEN` 翻成 `true`。
-2. PR #32 的 740 条知识库合并（按指示暂缓，保留为独立成果）。
+2. ~~PR #32 的 740 条知识库合并~~ **已完成数据层合并**（A 接管，见 §13）：运行时库 752 条 / 13 部。GitHub 上的 PR #32 仍 OPEN，按指示**未直接合并该 PR**——合并的是其内容，不是 PR 本身。
 3. PR #33 的 GitHub 合并：分支内容已并入本地集成分支，GitHub 上的 PR 仍 OPEN，等验收确认后处理。
 4. **开放 AI 前必须先补的待办（负责人 2026-11-28 决定暂不处理，仅登记）**：`src/App.tsx` 里 `runAiPass` 调用 `createProxyProvider({ endpoint, label })` 未传 `accessToken`，代理端若配置了 `CG_AI_ACCESS_TOKEN` 会一律 401。当前 `AI_ENHANCEMENT_OPEN = false`，该分支不可达，因此比赛版无实际影响；一旦翻闸放开入口，须先补令牌注入并让 `aiEndpointFromEnv` 强制「同源或 https」，否则等于把跨源明文请求留进链路。
 5. 仓库根目录的站点描述文件 `.ContractGuard 合同风险初筛.qoder.site`：**不纳入版本管理**，已加入 `.gitignore`，本地文件保留不动。逐字段检查结论——内容只有站点名、design（`pages: ['/']`、`capabilities: []` 即纯静态、无后端）、`publication` 的 actionId/projectId/siteId/deploymentId/releaseId、两个 SHA-256，以及 base64 内联的一份已发布 `index.html`（引用 `/assets/index-CaZc5Xeu.js`，即 V0.4 那次发布的快照）。全文无 token、无密钥、无 JWT、无 cookie、无任何 URL 携带凭证，因此不是泄密风险；不提交的理由是它记录的是**本机与发布者账号的绑定和发布状态**，每次 prepare/publish 都会改写，且队友检出后会把自己本地目录指向同一站点。发布证据在 §11 与 V0.4 验收报告里已有文字记录，不依赖此文件。
@@ -196,14 +213,41 @@ npm run verify:legal → laws=10 articles=97 risks=19 全部通过
 
 - 跨条款冲突：报告初版记录的 2 处漏报——① 正文质保期与具名附件质保期不一致（`e2e-03` 12 个月 vs 附件 6 个月）、② 数量调整后合同总价不变（8 台 → 10 台、200 万元不变）——已由 PR #35（B）以通用规则修复：`amounts.ts` 新增期限口径冲突检出与「调整句式 × 总价静态」勾稽，各配正反例锁定，未针对样例硬编码。**仍在漏报的是对等性/对称类比较**：按次费率与按利率封顶的互折（D-01）、双方解除对价不对称（D-02）、单向无限期保密（D-03）、无条款编号合同的整包降级（D-04）——见 `docs/b-v05-independent-acceptance.md` §2 缺陷清单，属下一版应公开的边界。
 - 数字与期限依赖显式写法：以「天」书写试用期、只给上限不给约定值、跨句书写的金额，一律转人工复核而不是换算或猜测。
-- AI 能力受知识库限制：模型引用的条文若不在 97 条库内，只能作为「未能核验的线索」显示，不会坐实为法律依据；`legal_suspect` 定性必须有已核验条文，否则降为商业风险。比赛版该链路整体置灰，不产生任何 AI 结论。
+- AI 能力受知识库限制：模型引用的条文若不在库内，只能作为「未能核验的线索」显示，不会坐实为法律依据；`legal_suspect` 定性必须有已核验条文，否则降为商业风险。比赛版该链路整体置灰，不产生任何 AI 结论。
+- 知识库覆盖面仍有边界（§7）：《安全生产法》《民事诉讼法》〈仲裁法〉解释未收录；民法典只有第 463—647 条 + B 的 28 条 + 第188条；仲裁法只有 B 的 4 条。合并后仍未核验的线索已逐条登记在 `docs/legal-coverage.md`，界面按「未能在法律知识库中核验」显示。
+- 结果页**不显示法条原文**，只显示「法名 + 条号（效力状态，施行日期）+ 官方来源外链」；卡片引号内是**合同条款**原文（`finding.quote`）。法条原文目前只作为 AI 提示词上下文（`articlesForTargets`），而该链路已置灰——补一个法条原文折叠面板属新增功能，本次未做。
+- 法律知识库随单 chunk 打包进前端产物，`articles.json` 从约 50 KB 增至 717,466 B；构建产物 JS 相应从 532.19 kB 增至 **1,107.86 kB（gzip 232.16 kB）**，首屏体积明显变大但仍是纯静态、零外发请求。MVP 阶段不做代码分割，若后续要优化，把 `data/legal/articles.json` 按场景拆分或惰性加载是首选方向。
 - 法律依据卡片只在规则模式本身携带条文线索（`riskPatterns.ts` 的 `statuteRefs`）时出现；纯商业口径类规则（付款天数、预付比例等）不挂法条，界面不会为它们编造依据。
 - 历史记录上限 50 条、不含完整合同原文；SHA-256 摘要只证明导出内容未被改动，不具备存证效力。
 - 无组件渲染测试（Vitest 跑在 node 环境，未引入 jsdom），页面行为以浏览器手工验收为准。
-- 构建产物为单 chunk 约 528 kB（gzip 157 kB），MVP 阶段不做代码分割。
+- 构建产物为单 chunk（知识库并入前约 528 kB / gzip 157 kB，并入后见上一条），MVP 阶段不做代码分割。
 
 回滚方式：
 
 - 代码：`git checkout 892b599`（V0.4 冻结点）即回到已线上验证的版本；集成分支本身不影响 `main`。
 - 数据：AI 聚合字段是记录的可选新增字段，旧记录可读、新记录在关闭 AI 时与旧形状一致；`contractguard.audit.v1` 存储键未变，回滚不需要清库。
 - 部署：静态版重新发布 V0.4 的 `dist`；AI 版出问题直接停掉代理进程并清空 `VITE_AI_REVIEW_ENDPOINT`，前端自动退回「未接入服务」的本地三层形态。
+
+## 13. 追加：法律知识库集成（A 接管 C 的任务，2026-11-29）
+
+分支 `feat/legal-kb-merge-v05`（基线 `dd47084` = `feature/final-integration-v05`），以 `feature/final-integration-v05` 为目标提交独立 PR。**不合 main、不部署、不启用 AI、不新增依赖、不改审查规则与判定逻辑。**
+
+| # | 任务 | 结论 | 证据 |
+| --- | --- | --- | --- |
+| 1 | 取用 PR #32 的 740 条库并修复快照哈希校验失败，禁止绕过 | 见 §1 第一行的根因与修复：9 份重抓命中、1 份穷举 365 种「缺 CR 行」候选命中清单 sha256，去 CR 后正文一字未改 | `node legal-kb/scripts/validate-legal-kb.mjs` 通过（18 快照 / 10 法律 / 740 条文 / 46 证据引句 / 40 风险类型 / 183 条文引用）；`tests/legal-kb/legal-kb.test.ts` 7 项（含 4 个篡改负例）通过；提交 `7cfbede` |
+| 2 | 统一 740 条与 97 条，保留互补、去重、处理版本与效力冲突 | 752 条 / 13 部（97 + 655，重复 85 条文本逐条一致后保留 B）；施行日统一现行文本口径；解释（一）第32条第一款按废止事实标 `部分失效` | `scripts/merge-legal-kb.mjs`（确定性）+ `tests/legal/merged-kb.test.ts` 15 项 |
+| 3 | 复用 `src/legal/query.ts` 与 `LegalKb`，不重写引擎 | 查询函数与签名零改动，只在两个 interface 上追加可选溯源字段；`risk-mapping.json` 19 类 / 82 引用未动，测试断言无 `c-kb` id 进入映射 | `src/legal/query.ts` diff；`tests/legal/legal-kb.test.ts` 仍通过 |
+| 4 | 核对全部现有法律引用，统计接入前后覆盖率 | 静态 38 条：23（60.5%）→ 32（84.2%）；引擎实发 40 条：23 → 33；新增可核验 9 条；6/7 条残余缺口逐条给出成因 | `scripts/audit-legal-coverage.mjs` → `docs/legal-coverage.md`；`tests/legal/coverage.test.ts` 3 项（缺口清单写死，新增缺口即失败） |
+| 5 | 检查结果页的法律原文、官方来源链接与效力状态 | 生产构建静态站实测合并记录（`劳动法第三十六条` 为 `origin: 'c-kb'`）渲染为「现行有效(2018修正)，施行 2018-12-29」+ flk 外链（`target="_blank"`、`rel="noreferrer noopener"`）；`stale`/`unresolved` 不给链接。**法条原文不在结果页显示**——V0.5 现状，补面板属新增功能，本次只登记不实现 | 浏览器 DOM 提取；`FindingCard.tsx:108-143` |
+| 6 | test / build / lint / verify:legal / 知识库完整性校验 + 全量回归 | §9 数字全部重跑通过；`verify:legal` 已把「schema 核验 + 合并结果逐字节漂移检测」串成一条命令 | `npm run test`（512 passed / 1 skipped）、`npm run lint`（0/0）、`npm run build`、`npm run verify:legal` |
+| 7 | 更新知识库统计、README 与最终集成报告 | 新增 `docs/legal-kb-merge.md`、`docs/legal-coverage.md`；README 增「法律知识库与依据核验」节与目录归属行；本报告 §1/§7/§9/§12 与本节更新；`docs/legal-kb-integration.md` 顶部加指向说明（B 的原始事实记录未改） | 本 PR 的文件清单 |
+
+修改文件：`data/legal/{laws,articles}.json`（合并产物）、`src/app/legalBasis.ts`（转换与书名号解析两处缺陷）、
+`src/legal/query.ts`（**跨目录**，仅追加可选类型字段）、`scripts/verify-legal-data.mjs`（新增合并不变量校验）、
+`scripts/merge-legal-kb.mjs`、`scripts/audit-legal-coverage.mjs`（新增）、`tests/legal/legal-kb.test.ts`
+（**跨目录**，2 处断言按合并后的真实数据口径调整）、`tests/legal/merged-kb.test.ts`、`tests/legal/coverage.test.ts`（新增）、
+`package.json`（`merge:legal`、`verify:legal` 扩展）、`README.md`、`docs/legal-kb-merge.md`、`docs/legal-coverage.md`、
+`docs/legal-kb-integration.md`、`docs/final-integration-report.md`。
+
+知识库回滚：删除 `data/legal/{laws,articles}.json` 中的 `origin: 'c-kb'` 记录即回到 97 条基线
+（B 的 97 条与合并前逐字节相同，`git checkout HEAD~1 -- data/legal` 亦可），接缝与 UI 无需改动即可继续工作。

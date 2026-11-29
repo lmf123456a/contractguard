@@ -13,7 +13,7 @@ React 19 + TypeScript + Vite 8 + Tailwind CSS 4，测试用 Vitest 5。单仓库
 ```bash
 npm install
 npm run dev      # 本地开发
-npm run test     # 单元测试（Vitest，339 项）
+npm run test     # 单元测试（Vitest，V0.5 集成分支 512 项；main 冻结版为 339 项）
 npm run build    # 类型检查 + 生产构建
 npm run lint     # oxlint
 ```
@@ -54,10 +54,38 @@ saveReviewRecord(result, rulePack, events);
 | `src/data/samples/` | A | 虚构样例合同与预期结论测试 |
 | `src/pages/`、`src/components/` | B | 四个页面的正式实现 |
 | `src/app/reviewFlow.ts` | A | 统一审查入口 `runReview` |
+| `src/legal/`、`data/legal/` | B | 法条查询模块与运行时知识库（合并数据由 A 的 `scripts/merge-legal-kb.mjs` 生成） |
+| `src/app/legalBasis.ts`、`src/app/legalKb.ts` | A | 条文线索核验接缝与知识库注入点 |
+| `legal-kb/` | C | 官方快照存证源与确定性导入/校验脚本（合并时只读） |
 | `src/audit/` | A | 事件、历史、导出、完整性校验 |
 | `docs/` | A | 规范、任务板、提案、演示与测试记录 |
 
 完整任务划分见 [`docs/ContractGuard_V0.1_三人分工与开发技术规范.md`](./docs/ContractGuard_V0.1_三人分工与开发技术规范.md) 与 [`docs/ContractGuard_A_V0.2_双模式架构开发任务书.md`](./docs/ContractGuard_A_V0.2_双模式架构开发任务书.md)。
+
+## 法律知识库与依据核验
+
+> 下表数字为 V0.5 集成分支（`feat/legal-kb-merge-v05`）状态；`main` 上的 V0.4 冻结版仍是 10 部 / 97 条。
+
+审查结论卡的法律依据来自仓库内**已存证的结构化法条库**，不经网络、不含 AI 生成内容：
+
+| 项 | 数据 |
+|---|---|
+| 运行时库 | `data/legal/`：**13 部法源 / 752 条条文**（B 的 97 条基线 + C 互补条文 655 条，重复 85 条已去重） |
+| 存证源 | `legal-kb/`：18 份官方 HTML 快照（`*.gov.cn` / flk）逐份 sha256 固化，结构化导入 740 条 |
+| 风险映射 | `data/legal/risk-mapping.json`：19 类风险 → 82 个条文引用（本次合并未改动） |
+| 引用核验 | 引擎线索经 `src/app/legalBasis.ts` 逐条核对，只分 `verified` / `stale` / `unresolved` 三档 |
+| 界面口径 | 已核验才给「官方来源」外链（含效力状态与现行文本施行日）；未核验/已失效一律标「未能在法律知识库中核验」，**不拼 URL** |
+| 覆盖率 | 源码声明线索 38 条：接入前可核验 23（60.5%）→ 接入后 32（84.2%）；引擎实发线索 40 条：23 → 33。明细见 [`docs/legal-coverage.md`](./docs/legal-coverage.md) |
+| 已知缺口 | 《安全生产法》《民事诉讼法》〈仲裁法〉解释 3 部法源未收录；《仲裁法》《民法典》总则编部分条号未导入 |
+
+```bash
+npm run merge:legal     # 从 legal-kb/ 存证源确定性重建 data/legal/（同输入必同字节）
+npm run verify:legal    # 数据 schema 核验 + 与「B 基线 + C 库」合并结果逐字节比对
+node legal-kb/scripts/validate-legal-kb.mjs   # 快照哈希与导入确定性校验
+```
+
+合并规则、版本/效力冲突处理与限制见 [`docs/legal-kb-merge.md`](./docs/legal-kb-merge.md)。
+法条引用**只证明条文存在与效力状态**，是否适用于该合同仍需人工判断，不构成违法认定。
 
 ## 当前状态
 
