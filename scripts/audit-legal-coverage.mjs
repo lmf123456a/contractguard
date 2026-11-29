@@ -7,7 +7,7 @@
 //   stale     = 条文在库但效力已非现行有效 → 界面提示按旧版复核、不给链接
 //   unresolved= 法名未收录 / 条号未收录 / 有歧义 → 界面标「未能在法律知识库中核验」
 // 口径与 src/app/legalBasis.ts 完全一致；tests/legal/merged-kb.test.ts 交叉核对两者结论一致。
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -162,8 +162,11 @@ function main() {
       ...rows.map((r) => `| ${r.ref} | ${r.before.level} | ${r.after.level} | ${r.after.id ?? '—'} |`),
       '',
     ].join('\n');
-    writeFileSync(resolve(process.argv[outIdx + 1]), `${md}\n`, 'utf8');
-    console.log(`\n报告写入 ${process.argv[outIdx + 1]}`);
+    const outPath = resolve(process.argv[outIdx + 1]);
+    // 干净检出（npm ci / CI）没有 test-output/，写报告前先建目录，否则门禁在 fresh clone 必挂。
+    mkdirSync(dirname(outPath), { recursive: true });
+    writeFileSync(outPath, `${md}\n`, 'utf8');
+    console.log(`\n报告写入 ${outPath}`);
   }
   return { rows, core: core.length, all: all.length };
 }
