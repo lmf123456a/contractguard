@@ -345,6 +345,183 @@ describe('第19条试用期档位：期限未知与依法不得约定试用期�
   });
 });
 
+/** 引用必须能原样切回原文，否则界面高亮会指错位置。 */
+function expectLocatable(text: string, f: { quote?: string; start?: number; end?: number }) {
+  expect(f.start, `${f.quote} 缺起始偏移`).toBeTypeOf('number');
+  expect(f.end, `${f.quote} 缺结束偏移`).toBeTypeOf('number');
+  expect(text.slice(f.start!, f.end!), '偏移与引用不一致').toBe(f.quote);
+}
+
+describe('试用期收口一：期限类型识别排除否定表述与未选择的合同类型', () => {
+  it('勾选模板里被选中的「以完成一定工作任务为期限」仍按禁止档命中', () => {
+    const text = `第一条 合同期限与试用期
+合同类型（在□内打√）：□ 固定期限　□ 无固定期限　☑ 以完成一定工作任务为期限
+乙方参与整线调试，试用期 2 个月。`;
+    const f = find(text, 'R-EMP-008');
+    expect(f.decision).toBe('hit');
+    expect(f.reason).toContain('以完成一定工作任务为期限');
+    expect(f.reason).toContain('依法不得约定试用期');
+    expectLocatable(text, f);
+  });
+
+  it('「不属于以完成一定工作任务为期限」是否定表述，不得当成禁止档', () => {
+    const text = `第一条 合同期限与试用期
+本合同不属于以完成一定工作任务为期限的劳动合同，为固定期限劳动合同，期限自 2026 年 3 月 1 日起至 2029 年 2 月 28 日止，试用期 3 个月。`;
+    const f = find(text, 'R-EMP-008');
+    expect(f.reason).not.toContain('不得约定试用期');
+    expect(f.decision).toBe('pass');
+    expect(f.reason).toContain('上限 6 个月');
+  });
+
+  it('整列未勾选的类型模板不构成期限类型，按起止日期定档', () => {
+    const text = `第一条 合同期限与试用期
+合同类型（在□内打√）：□ 固定期限　□ 无固定期限　□ 以完成一定工作任务为期限
+本合同期限自 2026 年 3 月 1 日起至 2027 年 2 月 28 日止，试用期 2 个月。`;
+    const f = find(text, 'R-EMP-008');
+    expect(f.reason).not.toContain('不得约定试用期');
+    expect(f.decision).toBe('pass');
+    expect(f.reason).toContain('上限 2 个月');
+  });
+
+  it('两种互斥类型同时勾选时类型存在歧义，转人工而不是猜档位', () => {
+    const text = `第一条 合同期限与试用期
+合同类型：☑ 固定期限　☑ 以完成一定工作任务为期限
+本合同期限自 2026 年 3 月 1 日起至 2029 年 2 月 28 日止，试用期 3 个月。`;
+    const f = find(text, 'R-EMP-008');
+    expect(f.decision).toBe('needs_review');
+    expect(f.reason).toContain('期限类型存在歧义');
+    expect(f.reason).not.toContain('依法不得约定试用期');
+    expect(f.reason).not.toContain('未超过');
+    expect(f.suggestion).toContain('人工');
+  });
+});
+
+describe('试用期收口二：排除否定写法与其他期限，禁止误提取为试用期长度', () => {
+  it('「不设试用期」判本项不适用，引用连同否定词一起可回查', () => {
+    const text = `第一条 合同期限与试用期
+本合同为固定期限三年，不设试用期，员工到岗即按正式岗位待遇执行。`;
+    const f = find(text, 'R-EMP-008');
+    expect(f.decision).toBe('pass');
+    expect(f.quote).toBe('不设试用期');
+    expect(f.reason).toContain('不约定试用期');
+    expect(f.severity, 'pass 不携带风险等级').toBeUndefined();
+    expectLocatable(text, f);
+  });
+
+  it('「无需约定试用期」同样排除，两条规则都判本项不适用', () => {
+    const text = `第一条 合同期限与试用期
+双方确认无需约定试用期，员工到岗即按正式岗位待遇执行。`;
+    for (const ruleId of ['R-EMP-008', 'R-EMP-006']) {
+      const f = find(text, ruleId);
+      expect(f.decision, ruleId).toBe('pass');
+      expect(f.reason, ruleId).toContain('无需约定试用期');
+      expect(f.reason, ruleId).not.toContain('超过');
+      expectLocatable(text, f);
+    }
+  });
+
+  it('否定写法与肯定写法并存时不断定未约定试用期，转人工复核', () => {
+    const text = `第一条 合同期限与试用期
+本合同不设置试用期，但试用期工资按转正工资的 80% 发放。`;
+    const f = find(text, 'R-EMP-008');
+    expect(f.decision).toBe('needs_review');
+    expect(f.reason).not.toContain('不约定试用期');
+  });
+
+  it('培训期、考核期的数字不算试用期长度', () => {
+    const text = `第一条 合同期限与试用期
+本合同为固定期限劳动合同，期限自 2026 年 3 月 1 日起至 2026 年 5 月 31 日止，不设试用期，培训期 3 个月、考核期 2 个月。`;
+    for (const ruleId of ['R-EMP-008', 'R-EMP-006']) {
+      const findings = reviewOne(text, ruleId).findings;
+      for (const f of findings) {
+        expect(f.reason, `${ruleId} ${f.reason}`).not.toContain('试用期 3 个月');
+        expect(f.reason, `${ruleId} ${f.reason}`).not.toContain('试用期 2 个月');
+      }
+      expect(findings.some((f) => f.decision === 'hit'), ruleId).toBe(false);
+    }
+    const f = find(text, 'R-EMP-008');
+    expect(f.decision).toBe('pass');
+    expect(f.quote).toBe('不设试用期');
+  });
+
+  it('只有「试用期」字样而数字属于另一种期限时，转人工而不是判合规', () => {
+    const text = `第一条 试用期
+转正前设考核期 2 个月，试用期时长由双方另行商定。`;
+    for (const ruleId of ['R-EMP-008', 'R-EMP-006']) {
+      const f = find(text, ruleId);
+      expect(f.decision, ruleId).toBe('needs_review');
+      expect(f.reason, ruleId).not.toContain('试用期 2 个月');
+    }
+  });
+
+  it('正常的试用期约定不受排除逻辑影响，仍按档位比对', () => {
+    const text = `第一条 合同期限与试用期
+本合同为固定期限劳动合同，期限自 2026 年 3 月 1 日起至 2027 年 2 月 28 日止，试用期 5 个月。`;
+    const f = find(text, 'R-EMP-008');
+    expect(f.decision).toBe('hit');
+    expect(f.reason).toContain('试用期 5 个月超过');
+  });
+});
+
+describe('试用期收口三：起止日期按日数计算，算不准就转人工', () => {
+  const ranged = (start: string, end: string, probation: number) => `第一条 合同期限与试用期
+本合同为固定期限劳动合同，期限自 ${start} 日起至 ${end} 日止，试用期 ${probation} 个月。`;
+
+  it('三年期（至次年 2 月 28 日止）满 36 个月，按最高档不再误判超限', () => {
+    const f = find(ranged('2026 年 3 月 1 日', '2029 年 2 月 28 日', 6), 'R-EMP-008');
+    expect(f.decision).toBe('pass');
+    expect(f.reason).toContain('上限 6 个月');
+    expect(f.reason).not.toContain('上限 2 个月');
+  });
+
+  it('满一年（至次年 2 月 28 日止）按「一年以上」档', () => {
+    const pass = find(ranged('2026 年 3 月 1 日', '2027 年 2 月 28 日', 2), 'R-EMP-008');
+    expect(pass.decision).toBe('pass');
+    expect(pass.reason).toContain('上限 2 个月');
+    const over = find(ranged('2026 年 3 月 1 日', '2027 年 2 月 28 日', 3), 'R-EMP-008');
+    expect(over.decision).toBe('hit');
+  });
+
+  it('满三个月进入可比档，少一天则落入禁止档', () => {
+    const exactly = find(ranged('2026 年 3 月 1 日', '2026 年 5 月 31 日', 2), 'R-EMP-008');
+    expect(exactly.reason).not.toContain('不得约定试用期');
+    expect(exactly.decision).toBe('hit');
+    expect(exactly.reason).toContain('上限 1 个月');
+    const short = find(ranged('2026 年 3 月 1 日', '2026 年 5 月 30 日', 2), 'R-EMP-008');
+    expect(short.decision).toBe('hit');
+    expect(short.reason).toContain('不满三个月');
+  });
+
+  it('未写日号且两端跨档时不定档位，转人工而不是给通过', () => {
+    const text = `第一条 合同期限与试用期
+本合同为固定期限劳动合同，期限自 2026 年 3 月 起至 2029 年 2 月 止，试用期 6 个月。`;
+    const f = find(text, 'R-EMP-008');
+    expect(f.decision).toBe('needs_review');
+    expect(f.reason).toContain('未写明日号');
+    expect(f.reason).not.toContain('未超过');
+    expect(f.reason).not.toContain('超过');
+  });
+
+  it('未写日号但两端同档时仍给出档位结论，不是一律转人工', () => {
+    const text = `第一条 合同期限与试用期
+本合同为固定期限劳动合同，期限自 2026 年 4 月 起至 2027 年 8 月 止，试用期 2 个月。`;
+    const f = find(text, 'R-EMP-008');
+    expect(f.decision).toBe('pass');
+    expect(f.reason).toContain('上限 2 个月');
+  });
+
+  it('日号越界或起止颠倒时不猜档位，转人工复核', () => {
+    for (const text of [
+      ranged('2026 年 2 月 30 日', '2029 年 2 月 28 日', 6),
+      ranged('2029 年 3 月 1 日', '2026 年 2 月 28 日', 6),
+    ]) {
+      const f = find(text, 'R-EMP-008');
+      expect(f.decision).toBe('needs_review');
+      expect(f.reason).not.toContain('未超过');
+    }
+  });
+});
+
 describe('对劳动者约定违约金的检查', () => {
   it('无服务期与竞业语境的对劳动者违约金命中', () => {
     const f = find(`第一条 违约责任

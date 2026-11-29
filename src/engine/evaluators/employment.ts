@@ -1,5 +1,6 @@
 import type { Clause, Rule } from '../../types/contract';
 import type { DraftFinding } from './payment';
+import { negatedProbations, probationAttributable } from './statuteCeiling';
 
 /**
  * 劳动者视角的两个专属执行器。与采购线一样：线索不足一律 `needs_review`，
@@ -178,11 +179,32 @@ function probationDraftsOfClause(rule: Rule, clue: Clause, rawText: string): Dra
     ];
   }
 
-  const months = sentences.flatMap((s) => termsIn(rawText, s, MONTH_TERM));
-  const days = sentences.flatMap((s) => termsIn(rawText, s, DAY_TERM));
+  // 「不设试用期」「试用期培训期 3 个月」这类写法里的数字不属于试用期，排除后再比对（与 R-EMP-008 同一口径）
+  const attributable = (s: Sentence, hits: (Span & { value: number })[]) => hits.filter((h) => probationAttributable(s.text, h.start - s.start));
+  const months = sentences.flatMap((s) => attributable(s, termsIn(rawText, s, MONTH_TERM)));
+  const days = sentences.flatMap((s) => attributable(s, termsIn(rawText, s, DAY_TERM)));
   const hedge = sentences.map((s) => VAGUE_TERM.exec(s.text)?.[0].trim() ?? '').find(Boolean) ?? '';
   const mentioned = sentences[0].text.trim().slice(0, 40);
+  // 只有「试用期」字样全部被否定时才敢断定未约定；另一处仍有肯定写法则按缺数据转人工（与 R-EMP-008 同一口径）。
+  // 标题里的「试用期」是主题命名而非一次约定，不计入提及次数。
+  const negated = sentences.flatMap((s) => negatedProbations(s.text).map((n) => ({ ...n, start: s.start + n.start, end: s.start + n.end })));
+  const headingEnd = clue.start + clue.heading.length;
+  const mentionCount = sentences
+    .filter((s) => s.start >= headingEnd)
+    .reduce((n, s) => n + [...s.text.matchAll(/试用期/g)].length, 0);
 
+  if (months.length === 0 && days.length === 0 && negated.length > 0 && negated.length === mentionCount) {
+    return [
+      draft(
+        rule,
+        clue,
+        'pass',
+        negated[0],
+        `条款写为「${negated[0].quote}」，即未约定试用期，本项长度比对不适用。`,
+        '本项未核对其他条款是否另有试用期约定；一旦实际设置试用期，需按合同期限档位重新核对。',
+      ),
+    ];
+  }
   if (months.length === 0 && days.length > 0) {
     return [
       draft(
