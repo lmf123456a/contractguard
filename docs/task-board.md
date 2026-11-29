@@ -91,6 +91,17 @@
 | P0-13 集成接口⑤：依据/证据/审计兼容 | A | Review | 三级核验 `verified`（可给链接+核验日期，仍不写「违法」）/`stale`（效力状态变化，警示不给链接）/`unresolved`（库里没有或未注入，明示人工核对，**绝不拼造 URL**）；AI 结论沿用同一偏移不变量 `rawText.slice(start,end)===quote`（实测把 `start` 改成错误偏移后仍被拒绝，不产生错位高亮）；`IntegratedReview.result` 与本地 `outcome.result` 是**同一对象引用**，历史保存、时间轴、SHA-256 导出链路零改动，AI 结论只在旁路 `findings` 与 `coverage.ai`；AI 事件复用冻结的 `stage:'review'` 并把 `aiStatus`/`aiAccepted`/`aiRejected`/`aiEgress` 写入标量 `meta`。**接缝尚未接页面**：`App.tsx` 开关状态与 `ResultPage` 改读 `integrated.findings` 留给集成 PR（等 B 的 KB 与 C 的 provider 到位） |
 
 
+## V0.5 最终交付收口（2026-11-29，B 代管，A 授权）
+
+| 编号 | 负责 | 状态 | 备注 |
+|---|---|---|---|
+| D-01 PR #36 审查与合入 | B | Done | 独立复核合并结果：752 条 / 13 部 / 0 重复 / c-kb 655 条全部带 sha256+快照且文件存在 / b-core 97 条 verifiedAt 完整 / risk-mapping 82 引用全部可解析。发现并修复阻塞缺陷 `f2f7020`（`audit-legal-coverage.mjs` 在干净检出写 `test-output/` ENOENT，导致 coverage.test 在 CI 必挂）后以 fast-forward 合入集成分支。**跨目录修改追认**：`src/legal/query.ts` 仅追加可选类型字段（无行为变化，注入契约 `LegalKb` 不变），`tests/legal/*` 为新增测试，均在授权范围内。 |
+| D-02 全量门禁（修复后 HEAD `f2f7020`） | B | Done | `npm ci` 干净安装；`node legal-kb/scripts/validate-legal-kb.mjs` 18 快照哈希全过；`npm run verify:legal` = 数据 schema + merge:check（97+655=752，重复 85/85 文本一致）；`npm run test` **36 文件 512 passed / 1 skipped**；`npm run lint` 108 文件 0 警告 0 错误；`npm run build` 通过。 |
+| D-03 引擎能力回归确认 | B | Done | 8 份独立虚构合同加严验收与 PR #35 基线逐项一致：**recall 0.839 / precision 0.875 / 定位率 0.962 / 违禁断言 0**；既有 72 条回归门槛全绿。知识库合并不触碰 `src/engine/` 判定路径，无回退。 |
+| D-04 功能面验证（生产构建） | B | Done | 首屏 mount 103ms、样例审查提交→结果渲染 22ms、390px 无横向溢出；产物 JS 1.06MB（**gzip 0.22MB**）+ CSS 27KB（gzip 6KB），法条库随包本地加载、零网络请求。法律依据链取证：劳动样例 5/5 `basisRefs` 对合并库全部 `verified`（含 2025 修订新条文与嵌套书名号司法解释），`FindingCard` verified 才渲染外链、stale/unresolved 只给文字，全 external 链接 `noopener noreferrer`。DOCX/规则中心/审计历史由对应测试套件锁定。 |
+| D-05 AI 禁用与不外发确认 | B | Done | `AI_ENHANCEMENT_OPEN = false` 为编译期常量（`src/app/aiProvider.ts:72`），构建产物中 AI 入口恒为置灰「暂未开放」，无路径可开启；`src/` 全量扫描无 `fetch/XHR/sendBeacon` 业务调用（dist 中唯一 fetch 是 vite 模块预加载 polyfill，同源）；合同正文仅 localStorage，隐私文案「浏览器本地处理 · 不上传」与实现一致。 |
+| D-06 文档口径统一与本表更新 | B | Done | README 已为 512 项 / 752 条口径（A 于 #36 内更新，B 复核数字与实测一致）；最终验收报告 `docs/b-v05-final-delivery-acceptance.md`；PR #34 描述稿 `docs/pr-34-final-description.md`。 |
+
 ## 未开始
 
 | 任务 | 主责 |
@@ -150,4 +161,4 @@
 - DOCX 纯文本化会丢掉 Word 里的排版语义（分栏、文本框、脚注、批注、修订痕迹、表格结构以外的对齐关系），提取出的正文顺序不保证与视觉阅读顺序完全一致；因此导入后界面要求用户**人工确认正文完整**再审查，审查结论仍以粘贴/导入的那段文本为准。
 - `src/components/ContractInput.tsx` 的 `samplesNote` 属性在 PR #26 删除过期提示后已无调用方传入，属实际无效的死属性（P2，归 B）：下次改动该组件时可一并清掉，勿在演示前单独为此开 PR。
 - 线上版本已对齐冻结版本：2026-11-28 发布 `c127737` 的构建（`index-CaZc5Xeu.js` + `index-BFcQahi7.css`），DOCX 导入、样例通道过滤、审计筛选修复、上次结果入口、20 MB 解压上限**全部在线上**，线上字节与本地 dist 一致（A-REL-09）。此前「线上落后于 main」的限制已解除；后续若再改动源码，须重新走三件套 + 重发 + 线上取证流程。
-- **V0.5 P0 升级尚未上线、尚未合入**：全部改动只在本地分支 `feature/core-review-upgrade-v05` 的工作区，未提交、未推送、未开 PR（等负责人指令）。线上与 `main` 仍是 V0.4 冻结版（采购 5 条 / 劳动 7 条规则，无三层链路）。演示若要用升级后的能力，必须跑本地 `npm run dev`，不能引用公网地址；公网版本仍是 6 条结论那份，演示时需说明差异。
+- **V0.5 已集成、未合 main、未上线**（2026-11-29 更新）：三层引擎、规则包扩容、知识库 97→752 条合并（PR #35、#36）均已合入集成分支 `feature/final-integration-v05`（`f2f7020`），**PR #34（集成分支 → main）待 A 审批合并**。线上与 `main` 仍是 V0.4 冻结版；演示 V0.5 能力须跑集成分支本地构建（`npm run build && npm run preview` 或 `npm run dev`），不能引用公网地址；公网版本仍是 6 条结论那份，演示时需说明差异。
